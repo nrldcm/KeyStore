@@ -127,7 +127,7 @@ jobs:
       # store-uploadable; otherwise they're signed with a throwaway key (fine for
       # sideloading, not for the Play Store).
       - name: Publish GitHub Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}

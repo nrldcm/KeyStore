@@ -121,19 +121,11 @@ jobs:
           cp "$apk" release-assets/KeyStore.apk
           cp "$aab" release-assets/KeyStore.aab
 
-      - name: Upload release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KeyStore-release-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
-
-      - name: Upload release AAB (Play Store)
-        uses: actions/upload-artifact@v4
-        with:
-          name: KeyStore-release-aab
-          path: app/build/outputs/bundle/release/*.aab
-          if-no-files-found: warn
+      # Note: we deliberately do NOT use actions/upload-artifact for the release
+      # binaries. The signed APK/AAB are attached to the GitHub Release below,
+      # which is the real deliverable; uploading them as Actions artifacts too
+      # only burns the (limited) artifact-storage quota and, once that quota is
+      # full, would fail the job and skip the release.
 
       # Publish a versioned GitHub Release with the signed release build on every
       # push to main. Debug builds are never attached. When the repo's signing

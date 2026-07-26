@@ -2,11 +2,15 @@
 
 package com.keystore.app.ui.settings
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +56,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Unit) {
     val graph = rememberGraph()
     val manager = graph.vaultManager
     val context = LocalContext.current
@@ -72,6 +76,24 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
     var showCrashConfig by remember { mutableStateOf(false) }
 
     val biometricPossible = activity != null && BiometricAuth.isAvailable(activity)
+
+    var cameraGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val cameraPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> cameraGranted = granted }
+
+    fun openAppDetails() {
+        runCatching {
+            context.startActivity(
+                Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
 
     val folderName = remember(settings.backupFolderUri) {
         settings.backupFolderUri?.let { uri ->
@@ -278,6 +300,21 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
             }
 
             Spacer(Modifier.height(20.dp))
+            SectionHeader("Permissions")
+            ClickableRow(
+                title = "Camera",
+                subtitle = if (cameraGranted) "Granted — used only to scan 2FA QR codes"
+                else "Not granted — tap to allow (only for scanning QR codes)",
+                onClick = { if (cameraGranted) openAppDetails() else cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+            )
+            Text(
+                "KeyStore uses no storage, location, contacts, phone, or Wi-Fi permissions. Backups go through the system file picker, so no storage access is needed.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+
+            Spacer(Modifier.height(20.dp))
             SectionHeader("Diagnostics")
             SwitchRow(
                 title = "Send crash reports",
@@ -302,10 +339,11 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
             )
 
             Spacer(Modifier.height(20.dp))
-            Text(
-                "KeyStore v${BuildConfig.VERSION_NAME} · Offline · AES-256-GCM",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SectionHeader("About")
+            ClickableRow(
+                title = "About KeyStore",
+                subtitle = "Version ${BuildConfig.VERSION_NAME} · author · security summary",
+                onClick = onAbout,
             )
         }
     }

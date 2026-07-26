@@ -29,6 +29,7 @@ import com.keystore.app.ui.vault.EntryEditScreen
 import com.keystore.app.ui.vault.VaultListScreen
 import com.keystore.app.ui.transfer.ExportScreen
 import com.keystore.app.ui.transfer.ImportScreen
+import com.keystore.app.ui.settings.AboutScreen
 import com.keystore.app.ui.settings.SettingsScreen
 
 /**
@@ -111,7 +112,11 @@ private fun AuthenticatedNav() {
                 onBack = { navController.popBackStack() },
                 onExport = { navController.navigate("export") },
                 onImport = { navController.navigate("import") },
+                onAbout = { navController.navigate("about") },
             )
+        }
+        composable("about") {
+            AboutScreen(onBack = { navController.popBackStack() })
         }
         composable("export") {
             ExportScreen(onBack = { navController.popBackStack() })

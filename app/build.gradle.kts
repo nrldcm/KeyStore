@@ -9,16 +9,21 @@ android {
     namespace = "com.keystore.app"
     compileSdk = 35
 
+    // Auto version: 1.0.<build>. The patch is the CI run number so every build
+    // gets a unique, increasing version; local builds fall back to 1.0.0.
+    val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toIntOrNull() ?: 0
+    val appVersionName = "1.0.$buildNumber"
+
     defaultConfig {
         applicationId = "com.keystore.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 1 + buildNumber
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Vault data must never be extracted via adb / auto-backup.
-        setProperty("archivesBaseName", "KeyStore-$versionName")
+        setProperty("archivesBaseName", "KeyStore-$appVersionName")
     }
 
     // A real release keystore is used when its coordinates are provided via env

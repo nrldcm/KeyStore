@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Temporary location for freshly generated export files shared via the OS. -->
+    <cache-path name="exports" path="exports/" />
+</paths>

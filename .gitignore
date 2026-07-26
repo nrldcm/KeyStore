@@ -1,0 +1,21 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+*.apk
+*.aab
+/app/release
+/app/debug
+
+# Never commit real signing material or exported vaults
+*.jks
+!debug.keystore
+*.keystore
+*.ksvault
+*.recoverykey

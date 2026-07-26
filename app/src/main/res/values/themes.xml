@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base theme; Compose drives the real colors. This keeps the splash/window
+         background dark and hides the title bar so nothing leaks before auth. -->
+    <style name="Theme.KeyStore" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ks_background</item>
+        <item name="android:statusBarColor">@color/ks_background</item>
+        <item name="android:navigationBarColor">@color/ks_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

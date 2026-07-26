@@ -1,0 +1,295 @@
+package com.keystore.app.security
+
+import com.keystore.app.crypto.Crypto
+import com.keystore.app.crypto.KeystoreKeyManager
+import com.keystore.app.data.AutoBackupManager
+import com.keystore.app.data.ExportManager
+import com.keystore.app.data.VaultStorage
+import com.keystore.app.data.model.LockType
+import com.keystore.app.data.model.SecurityConfig
+import com.keystore.app.data.model.Vault
+import com.keystore.app.data.model.VaultEntry
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
+import javax.crypto.Cipher
+import javax.crypto.SecretKey
+
+/**
+ * The security brain of the app. Owns the in-memory Data Encryption Key and is
+ * the ONLY place the decrypted vault exists. When locked, the DEK reference is
+ * dropped and the vault state goes null, so a screenshot of memory (or the app
+ * being backgrounded past the auto-lock timeout) exposes nothing usable.
+ *
+ * Nothing here blocks on the UI thread except cheap crypto; callers run unlock
+ * and derivation off the main thread.
+ */
+class VaultManager(
+    private val storage: VaultStorage,
+    private val keystoreKeys: KeystoreKeyManager,
+    private val exportManager: ExportManager,
+    private val autoBackup: AutoBackupManager,
+    private val clock: () -> Long,
+    private val onVaultPersisted: (Vault) -> Unit = {},
+    private val onWipe: () -> Unit = {},
+) {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    // Runtime-only secrets. Never persisted in the clear, never exposed to UI.
+    private var dek: SecretKey? = null
+    private var config: SecurityConfig? = null
+
+    /** When true, every persist also refreshes the encrypted chunked backup. */
+    var autoBackupEnabled: Boolean = true
+
+    private val _vault = MutableStateFlow<Vault?>(null)
+    val vault: StateFlow<Vault?> = _vault.asStateFlow()
+
+    private val _unlocked = MutableStateFlow(false)
+    val unlocked: StateFlow<Boolean> = _unlocked.asStateFlow()
+
+    private val _initialized = MutableStateFlow(storage.hasSecurityConfig())
+    /** Reactive: flips true after [setup], false after [wipeEverything]. */
+    val initialized: StateFlow<Boolean> = _initialized.asStateFlow()
+
+    fun isInitialized(): Boolean = storage.hasSecurityConfig()
+
+    fun lockType(): LockType? = (config ?: storage.readSecurityConfig())?.lockType
+
+    fun isBiometricEnabled(): Boolean =
+        (config ?: storage.readSecurityConfig())?.biometricEnabled == true
+
+    // ---- First-time setup ------------------------------------------------
+
+    /** Create a brand-new vault protected by [secret]. Leaves the vault unlocked. */
+    fun setup(secret: CharArray, lockType: LockType) {
+        val newDek = Crypto.randomKey()
+        val salt = Crypto.randomBytes(Crypto.SALT_BYTES)
+        val kek = Crypto.deriveKey(secret, salt)
+        val wrap = Crypto.encrypt(kek, newDek.encoded)
+
+        val cfg = SecurityConfig(
+            lockType = lockType,
+            kdfSalt = Crypto.b64(salt),
+            kdfIterations = Crypto.PBKDF2_ITERATIONS,
+            passwordWrapIv = Crypto.b64(wrap.iv),
+            passwordWrapCt = Crypto.b64(wrap.ct),
+            createdAt = clock(),
+        )
+        storage.writeSecurityConfig(cfg)
+        config = cfg
+        dek = newDek
+
+        val empty = Vault()
+        persistVault(empty)
+        _vault.value = empty
+        _unlocked.value = true
+        _initialized.value = true
+    }
+
+    // ---- Unlock ----------------------------------------------------------
+
+    enum class UnlockResult { SUCCESS, WRONG_SECRET, ERROR }
+
+    fun unlockWithSecret(secret: CharArray): UnlockResult {
+        val cfg = storage.readSecurityConfig() ?: return UnlockResult.ERROR
+        return try {
+            val kek = Crypto.deriveKey(
+                secret,
+                Crypto.unb64(cfg.kdfSalt),
+                cfg.kdfIterations,
+            )
+            val dekBytes = Crypto.decrypt(
+                kek,
+                Crypto.Sealed(Crypto.unb64(cfg.passwordWrapIv), Crypto.unb64(cfg.passwordWrapCt)),
+            )
+            finishUnlock(cfg, Crypto.keyFromBytes(dekBytes))
+            UnlockResult.SUCCESS
+        } catch (e: javax.crypto.AEADBadTagException) {
+            UnlockResult.WRONG_SECRET
+        } catch (e: Exception) {
+            UnlockResult.ERROR
+        }
+    }
+
+    /** Build the [Cipher] a BiometricPrompt must authorise before we can unlock. */
+    fun biometricUnlockCipher(): Cipher? {
+        val cfg = storage.readSecurityConfig() ?: return null
+        if (!cfg.biometricEnabled || cfg.biometricWrapIv == null) return null
+        return keystoreKeys.decryptCipher(Crypto.unb64(cfg.biometricWrapIv))
+    }
+
+    /** Complete a biometric unlock once the prompt has authorised [cipher]. */
+    fun completeBiometricUnlock(cipher: Cipher): UnlockResult {
+        val cfg = storage.readSecurityConfig() ?: return UnlockResult.ERROR
+        val wrapCt = cfg.biometricWrapCt ?: return UnlockResult.ERROR
+        return try {
+            val dekBytes = keystoreKeys.finishDecrypt(cipher, Crypto.unb64(wrapCt))
+            finishUnlock(cfg, Crypto.keyFromBytes(dekBytes))
+            UnlockResult.SUCCESS
+        } catch (e: Exception) {
+            UnlockResult.ERROR
+        }
+    }
+
+    private fun finishUnlock(cfg: SecurityConfig, unlockedDek: SecretKey) {
+        val blob = storage.readVaultBlob()
+        val loaded = if (blob == null) {
+            Vault()
+        } else {
+            val plaintext = Crypto.decrypt(unlockedDek, blob)
+            json.decodeFromString(Vault.serializer(), plaintext.decodeToString())
+        }
+        config = cfg
+        dek = unlockedDek
+        _vault.value = loaded
+        _unlocked.value = true
+    }
+
+    fun lock() {
+        dek = null
+        _vault.value = null
+        _unlocked.value = false
+    }
+
+    // ---- Biometric enable / disable (requires an unlocked vault) ----------
+
+    /** Cipher to authorise before wrapping the DEK with the hardware key. */
+    fun biometricEnableCipher(): Cipher {
+        keystoreKeys.createKey()
+        return keystoreKeys.encryptCipher()
+    }
+
+    fun completeBiometricEnable(cipher: Cipher) {
+        val currentDek = dek ?: error("Vault is locked")
+        val cfg = config ?: error("No config")
+        val wrap = keystoreKeys.finishEncrypt(cipher, currentDek.encoded)
+        val updated = cfg.copy(
+            biometricEnabled = true,
+            biometricWrapIv = Crypto.b64(wrap.iv),
+            biometricWrapCt = Crypto.b64(wrap.ct),
+        )
+        storage.writeSecurityConfig(updated)
+        config = updated
+    }
+
+    fun disableBiometric() {
+        keystoreKeys.deleteKey()
+        val cfg = config ?: storage.readSecurityConfig() ?: return
+        val updated = cfg.copy(biometricEnabled = false, biometricWrapIv = null, biometricWrapCt = null)
+        storage.writeSecurityConfig(updated)
+        config = updated
+    }
+
+    // ---- Change PIN / password -------------------------------------------
+
+    fun changeSecret(newSecret: CharArray, newLockType: LockType): Boolean {
+        val currentDek = dek ?: return false
+        val cfg = config ?: return false
+        val salt = Crypto.randomBytes(Crypto.SALT_BYTES)
+        val kek = Crypto.deriveKey(newSecret, salt)
+        val wrap = Crypto.encrypt(kek, currentDek.encoded)
+        val updated = cfg.copy(
+            lockType = newLockType,
+            kdfSalt = Crypto.b64(salt),
+            kdfIterations = Crypto.PBKDF2_ITERATIONS,
+            passwordWrapIv = Crypto.b64(wrap.iv),
+            passwordWrapCt = Crypto.b64(wrap.ct),
+        )
+        storage.writeSecurityConfig(updated)
+        config = updated
+        return true
+    }
+
+    // ---- Vault mutations -------------------------------------------------
+
+    fun saveEntry(entry: VaultEntry) {
+        val current = _vault.value ?: return
+        val now = clock()
+        val stamped = if (current.entries.any { it.id == entry.id }) {
+            entry.copy(updatedAt = now)
+        } else {
+            entry.copy(createdAt = now, updatedAt = now)
+        }
+        val updated = current.upsert(stamped)
+        persistVault(updated)
+        _vault.value = updated
+    }
+
+    fun deleteEntry(id: String) {
+        val current = _vault.value ?: return
+        val updated = current.delete(id)
+        persistVault(updated)
+        _vault.value = updated
+    }
+
+    /** Replace the whole vault (used by import / restore). Requires unlock. */
+    fun replaceVault(vault: Vault) {
+        if (dek == null) return
+        persistVault(vault)
+        _vault.value = vault
+    }
+
+    // ---- Export / import -------------------------------------------------
+
+    fun exportCurrentVault(): ExportManager.ExportResult? {
+        val current = _vault.value ?: return null
+        return exportManager.export(current, clock())
+    }
+
+    fun importVault(bytes: ByteArray, recoveryKey: String): ExportManager.ImportOutcome =
+        exportManager.import(bytes, recoveryKey)
+
+    // ---- Danger zone -----------------------------------------------------
+
+    fun wipeEverything() {
+        keystoreKeys.deleteKey()
+        storage.wipe()
+        autoBackup.clear()
+        runCatching { onWipe() }
+        dek = null
+        config = null
+        _vault.value = null
+        _unlocked.value = false
+        _initialized.value = false
+    }
+
+    private fun persistVault(vault: Vault) {
+        val key = dek ?: error("Vault is locked")
+        val plaintext = json.encodeToString(Vault.serializer(), vault).toByteArray()
+        storage.writeVaultBlob(Crypto.encrypt(key, plaintext))
+        if (autoBackupEnabled) {
+            runCatching { autoBackup.write(key, plaintext) }
+        }
+        runCatching { onVaultPersisted(vault) }
+    }
+
+    // ---- Encrypted chunked auto-backup -----------------------------------
+
+    fun hasAutoBackup(): Boolean = autoBackup.hasBackup()
+
+    fun setAutoBackup(enabled: Boolean) {
+        autoBackupEnabled = enabled
+        if (!enabled) {
+            autoBackup.clear()
+        } else {
+            _vault.value?.let { v -> dek?.let { runCatching { autoBackup.write(it, json.encodeToString(Vault.serializer(), v).toByteArray()) } } }
+        }
+    }
+
+    /** Restore the vault contents from the local encrypted chunks. Requires unlock. */
+    fun restoreFromAutoBackup(): Boolean {
+        val key = dek ?: return false
+        val plaintext = autoBackup.restore(key) ?: return false
+        return try {
+            val restored = json.decodeFromString(Vault.serializer(), plaintext.decodeToString())
+            persistVault(restored)
+            _vault.value = restored
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+}

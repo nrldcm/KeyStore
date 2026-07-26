@@ -36,11 +36,17 @@ class KeyStoreApp : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
                 val s = graph.settings.flow.first()
+                // In-app settings take priority; fall back to any baked-in bot
+                // (TELEGRAM_* build config). If a baked bot is present, reporting
+                // is on by default (the developer configured it at build time).
+                val token = s.telegramBotToken.ifBlank { BuildConfig.TELEGRAM_BOT_TOKEN }
+                val chatId = s.telegramChatId.ifBlank { BuildConfig.TELEGRAM_CHAT_ID }
+                val baked = BuildConfig.TELEGRAM_BOT_TOKEN.isNotBlank() && BuildConfig.TELEGRAM_CHAT_ID.isNotBlank()
                 CrashReporter.sendPending(
                     this@KeyStoreApp,
-                    enabled = s.crashReportsEnabled,
-                    botToken = s.telegramBotToken,
-                    chatId = s.telegramChatId,
+                    enabled = s.crashReportsEnabled || baked,
+                    botToken = token,
+                    chatId = chatId,
                 )
             }
         }

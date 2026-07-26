@@ -26,6 +26,13 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Vault data must never be extracted via adb / auto-backup.
         setProperty("archivesBaseName", "KeyStore-$appVersionName")
+
+        // Optional baked-in crash-report target (developer's own Telegram bot),
+        // supplied via env vars / gradle properties (CI secrets). Empty by default.
+        val tgToken = System.getenv("TELEGRAM_BOT_TOKEN") ?: (findProperty("TELEGRAM_BOT_TOKEN") as String?) ?: ""
+        val tgChat = System.getenv("TELEGRAM_CHAT_ID") ?: (findProperty("TELEGRAM_CHAT_ID") as String?) ?: ""
+        buildConfigField("String", "TELEGRAM_BOT_TOKEN", "\"$tgToken\"")
+        buildConfigField("String", "TELEGRAM_CHAT_ID", "\"$tgChat\"")
     }
 
     // A real release keystore is used when its coordinates are provided via env

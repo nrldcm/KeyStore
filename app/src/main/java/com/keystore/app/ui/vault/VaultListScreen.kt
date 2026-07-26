@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Card
@@ -62,7 +61,6 @@ fun VaultListScreen(
     onOpenEntry: (String) -> Unit,
     onEditEntry: (String) -> Unit,
     onAddEntry: () -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     val graph = rememberGraph()
     val vault by graph.vaultManager.vault.collectAsState()
@@ -89,11 +87,6 @@ fun VaultListScreen(
         topBar = {
             TopAppBar(
                 title = { Text("KeyStore") },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
-                    }
-                },
             )
         },
         floatingActionButton = {

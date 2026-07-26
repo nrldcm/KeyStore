@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
  * BiometricPrompt requires it.
  *
  * Security responsibilities handled here:
- *  - FLAG_SECURE: blocks screenshots and hides app content in the recent-apps
- *    switcher (on by default, user-toggleable).
+ *  - FLAG_SECURE: always on — blocks screenshots and hides app content in the
+ *    recent-apps switcher. There is no toggle; the vault is always protected.
  *  - Auto-lock: if the app spends longer than the configured timeout in the
  *    background, the vault is locked and the DEK dropped from memory.
  */
@@ -34,13 +34,12 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Secure by default, set synchronously before any frame is drawn — the
-        // async settings read below only ever relaxes it if the user opted out.
+        // Always secure: set synchronously before any frame is drawn and never
+        // cleared, so screenshots and the recents preview never leak vault data.
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE,
         )
-        applyScreenSecurity()
 
         setContent {
             val settings by graph.settings.flow.collectAsState(initial = AppSettings.Settings())
@@ -65,24 +64,8 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun applyScreenSecurity() {
-        lifecycleScope.launch {
-            val blocked = graph.settings.flow.first().blockScreenshots
-            if (blocked) {
-                window.setFlags(
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                )
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
-        }
-    }
-
     override fun onResume() {
         super.onResume()
-        // Re-apply in case the setting changed while we were away.
-        applyScreenSecurity()
 
         val manager = graph.vaultManager
         if (backgroundedAt != 0L && manager.unlocked.value) {

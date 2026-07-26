@@ -58,6 +58,9 @@ class VaultManager(
 
     fun lockType(): LockType? = (config ?: storage.readSecurityConfig())?.lockType
 
+    /** PIN digit count (0 when unknown or when a password is used). */
+    fun pinLength(): Int = (config ?: storage.readSecurityConfig())?.pinLength ?: 0
+
     fun isBiometricEnabled(): Boolean =
         (config ?: storage.readSecurityConfig())?.biometricEnabled == true
 
@@ -100,6 +103,7 @@ class VaultManager(
             kdfSalt = "", kdfIterations = 0, passwordWrapIv = "", passwordWrapCt = "", createdAt = clock(),
         )).copy(
             lockType = lockType,
+            pinLength = if (lockType == LockType.PIN) secret.size else 0,
             kdfSalt = Crypto.b64(salt),
             kdfIterations = Crypto.PBKDF2_ITERATIONS,
             passwordWrapIv = Crypto.b64(outer.iv),

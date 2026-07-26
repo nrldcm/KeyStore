@@ -23,13 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -56,7 +52,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Unit) {
     val graph = rememberGraph()
     val manager = graph.vaultManager
     val context = LocalContext.current
@@ -73,7 +69,6 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
     var message by remember { mutableStateOf<String?>(null) }
     var showMasterPw by remember { mutableStateOf(false) }
     var masterPwSet by remember { mutableStateOf(cloudBackup.hasMasterPassword) }
-    var showCrashConfig by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
 
     val biometricPossible = activity != null && BiometricAuth.isAvailable(activity)
@@ -165,9 +160,6 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
-                },
             )
         },
     ) { padding ->
@@ -195,18 +187,6 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
                 title = "Auto-lock",
                 subtitle = autoLockLabel(settings.autoLockMillis),
                 onClick = { showAutoLock = true },
-            )
-            SwitchRow(
-                title = "Block screenshots",
-                subtitle = "Hide contents in screenshots & recent apps",
-                checked = settings.blockScreenshots,
-                onCheckedChange = { v -> scope.launch { graph.settings.setBlockScreenshots(v) } },
-            )
-            SwitchRow(
-                title = "Block on insecure device",
-                subtitle = "Refuse to unlock if Developer Options, USB debugging, root, or a debugger are detected",
-                checked = settings.blockOnInsecureDevice,
-                onCheckedChange = { v -> scope.launch { graph.settings.setBlockOnInsecureDevice(v) } },
             )
             ClickableRow(
                 title = "Clipboard auto-clear",
@@ -316,20 +296,6 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
             )
 
             Spacer(Modifier.height(20.dp))
-            SectionHeader("Diagnostics")
-            SwitchRow(
-                title = "Send crash reports",
-                subtitle = "Stack trace only — no vault data — to your Telegram bot",
-                checked = settings.crashReportsEnabled,
-                onCheckedChange = { v -> scope.launch { graph.settings.setCrashReportsEnabled(v) } },
-            )
-            ClickableRow(
-                title = "Telegram bot settings",
-                subtitle = if (settings.telegramBotToken.isNotBlank()) "Configured" else "Not set — tap to add bot token & chat id",
-                onClick = { showCrashConfig = true },
-            )
-
-            Spacer(Modifier.height(20.dp))
             SectionHeader("Session")
             ClickableRow(title = "Lock now", subtitle = "Lock the vault immediately", onClick = { manager.lock() })
             ClickableRow(
@@ -390,21 +356,6 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
             current = settings.themeMode,
             onDismiss = { showTheme = false },
             onSelect = { mode -> scope.launch { graph.settings.setThemeMode(mode) }; showTheme = false },
-        )
-    }
-
-    if (showCrashConfig) {
-        CrashReportDialog(
-            initialToken = settings.telegramBotToken,
-            initialChatId = settings.telegramChatId,
-            onDismiss = { showCrashConfig = false },
-            onSave = { t, c ->
-                scope.launch {
-                    graph.settings.setTelegramBotToken(t)
-                    graph.settings.setTelegramChatId(c)
-                }
-                showCrashConfig = false
-            },
         )
     }
 

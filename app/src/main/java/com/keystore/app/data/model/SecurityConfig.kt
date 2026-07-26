@@ -17,6 +17,10 @@ enum class LockType { PIN, PASSWORD }
 data class SecurityConfig(
     val version: Int = 1,
     val lockType: LockType = LockType.PIN,
+    // Digit count of a PIN lock (0 for a password, or an older config). Lets the
+    // lock screen auto-submit once the entered PIN reaches this length. This is
+    // low-value metadata — the dots on any PIN screen already reveal the length.
+    val pinLength: Int = 0,
     val kdfSalt: String,
     val kdfIterations: Int,
     // DEK wrapped by the password/PIN-derived key. When [hwWrapped] is true this

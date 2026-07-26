@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -52,6 +53,7 @@ fun LockScreen() {
     val scope = rememberCoroutineScope()
 
     val lockType = remember { manager.lockType() ?: LockType.PIN }
+    val pinLength = remember { manager.pinLength() }
     val biometricEnabled = remember {
         manager.isBiometricEnabled() && activity != null && BiometricAuth.isAvailable(activity)
     }
@@ -96,6 +98,7 @@ fun LockScreen() {
                     handleWrong()
                 }
                 VaultManager.UnlockResult.ERROR -> {
+                    secret = ""
                     error = "Could not unlock. Try again."
                 }
             }
@@ -128,6 +131,14 @@ fun LockScreen() {
         if (biometricEnabled) promptBiometric()
     }
 
+    // For a PIN, submit automatically the instant the known number of digits is
+    // entered — no "OK" key needed, matching a phone-style keypad.
+    LaunchedEffect(secret) {
+        if (lockType == LockType.PIN && pinLength > 0 && secret.length == pinLength && !working) {
+            attemptUnlock()
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -141,25 +152,47 @@ fun LockScreen() {
         )
         Spacer(Modifier.height(12.dp))
         Text("KeyStore is locked", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(28.dp))
-
-        OutlinedTextField(
-            value = secret,
-            onValueChange = { secret = it; error = null },
-            label = { Text(if (lockType == LockType.PIN) "PIN" else "Password") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            isError = error != null,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (lockType == LockType.PIN) KeyboardType.NumberPassword else KeyboardType.Password,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { attemptUnlock() }),
-            modifier = Modifier.fillMaxWidth(),
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (lockType == LockType.PIN) "Enter your PIN" else "Enter your password",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Spacer(Modifier.height(24.dp))
+
+        if (lockType == LockType.PIN) {
+            PinUnlock(
+                secret = secret,
+                pinLength = pinLength,
+                working = working,
+                biometric = if (biometricEnabled) ({ promptBiometric() }) else null,
+                onDigit = { d ->
+                    if (!working && (pinLength == 0 || secret.length < pinLength)) {
+                        secret += d
+                        error = null
+                    }
+                },
+                onBackspace = { if (secret.isNotEmpty()) secret = secret.dropLast(1) },
+            )
+        } else {
+            OutlinedTextField(
+                value = secret,
+                onValueChange = { secret = it; error = null },
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                isError = error != null,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { attemptUnlock() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         if (error != null) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
             Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         if (attemptsLeft != null) {
@@ -171,23 +204,52 @@ fun LockScreen() {
             )
         }
 
-        Spacer(Modifier.height(20.dp))
-        Button(
-            onClick = { attemptUnlock() },
-            enabled = !working && secret.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (working) CircularProgressIndicator(Modifier.height(20.dp), strokeWidth = 2.dp)
-            else Text("Unlock")
+        // PIN with an unknown length (older vault) has no auto-submit, so give it
+        // an explicit button. Known-length PINs submit on the last digit.
+        val needsManualPinButton = lockType == LockType.PIN && pinLength == 0
+        if (lockType == LockType.PASSWORD || needsManualPinButton) {
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = { attemptUnlock() },
+                enabled = !working && secret.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (working) CircularProgressIndicator(Modifier.height(20.dp), strokeWidth = 2.dp)
+                else Text("Unlock")
+            }
         }
 
-        if (biometricEnabled) {
+        // Password mode keeps a separate biometric button (the keypad already
+        // carries a fingerprint key for PIN mode).
+        if (biometricEnabled && lockType == LockType.PASSWORD) {
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = { promptBiometric() }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Fingerprint, contentDescription = null)
-                Spacer(Modifier.height(0.dp).then(Modifier.padding(end = 8.dp)))
+                Spacer(Modifier.width(8.dp))
                 Text("Unlock with biometrics")
             }
         }
+    }
+}
+
+@Composable
+private fun PinUnlock(
+    secret: String,
+    pinLength: Int,
+    working: Boolean,
+    biometric: (() -> Unit)?,
+    onDigit: (Char) -> Unit,
+    onBackspace: () -> Unit,
+) {
+    PinDots(entered = secret.length, total = pinLength)
+    Spacer(Modifier.height(28.dp))
+    PinPad(
+        onDigit = onDigit,
+        onBackspace = onBackspace,
+        onBiometric = biometric,
+    )
+    if (working) {
+        Spacer(Modifier.height(16.dp))
+        CircularProgressIndicator(Modifier.height(22.dp), strokeWidth = 2.dp)
     }
 }

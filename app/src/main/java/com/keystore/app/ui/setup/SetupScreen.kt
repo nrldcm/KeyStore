@@ -221,42 +221,129 @@ private fun LockStep(
     onNext: () -> Unit,
 ) {
     val isPin = lockType == LockType.PIN
-    val keyboard = if (isPin) KeyboardType.NumberPassword else KeyboardType.Password
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         LockTypeChip("PIN", isPin, Modifier.weight(1f)) { onLockType(LockType.PIN) }
         LockTypeChip("Password", !isPin, Modifier.weight(1f)) { onLockType(LockType.PASSWORD) }
     }
-    Spacer(Modifier.height(16.dp))
-    OutlinedTextField(
-        value = secret,
-        onValueChange = onSecret,
-        label = { Text(if (isPin) "Create PIN" else "Create password") },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        modifier = Modifier.fillMaxWidth(),
+    Spacer(Modifier.height(20.dp))
+
+    if (isPin) {
+        PinLockStep(
+            secret = secret,
+            confirm = confirm,
+            error = error,
+            working = working,
+            onSecret = onSecret,
+            onConfirm = onConfirm,
+            onBack = onBack,
+            onNext = onNext,
+        )
+    } else {
+        OutlinedTextField(
+            value = secret,
+            onValueChange = onSecret,
+            label = { Text("Create password") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = confirm,
+            onValueChange = onConfirm,
+            label = { Text("Confirm") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            isError = error != null,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (error != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onBack, enabled = !working, modifier = Modifier.weight(1f)) { Text("Back") }
+            Button(onClick = onNext, enabled = !working, modifier = Modifier.weight(1f)) {
+                if (working) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Continue")
+            }
+        }
+    }
+}
+
+/**
+ * PIN creation with the same keypad the lock screen uses: enter the PIN, then
+ * re-enter it to confirm. Both stages use the dial pad, not the keyboard.
+ */
+@Composable
+private fun PinLockStep(
+    secret: String,
+    confirm: String,
+    error: String?,
+    working: Boolean,
+    onSecret: (String) -> Unit,
+    onConfirm: (String) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    // 0 = choose the PIN, 1 = confirm it.
+    var phase by remember { mutableStateOf(0) }
+    val current = if (phase == 0) secret else confirm
+    val maxLen = 12
+
+    Text(
+        if (phase == 0) "Create a PIN" else "Confirm your PIN",
+        style = MaterialTheme.typography.titleMedium,
     )
-    Spacer(Modifier.height(12.dp))
-    OutlinedTextField(
-        value = confirm,
-        onValueChange = onConfirm,
-        label = { Text("Confirm") },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        isError = error != null,
-        modifier = Modifier.fillMaxWidth(),
+    Spacer(Modifier.height(4.dp))
+    Text(
+        if (phase == 0) "Pick 4 to 12 digits" else "Enter it again to confirm",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Spacer(Modifier.height(20.dp))
+    com.keystore.app.ui.lock.PinDots(entered = current.length, total = 0)
     if (error != null) {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(10.dp))
         Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(24.dp))
+    com.keystore.app.ui.lock.PinPad(
+        onDigit = { d ->
+            if (current.length < maxLen) {
+                if (phase == 0) onSecret(secret + d) else onConfirm(confirm + d)
+            }
+        },
+        onBackspace = {
+            if (phase == 0) onSecret(secret.dropLast(1)) else onConfirm(confirm.dropLast(1))
+        },
+        onBiometric = null,
+    )
+    Spacer(Modifier.height(24.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onClick = onBack, enabled = !working, modifier = Modifier.weight(1f)) { Text("Back") }
-        Button(onClick = onNext, enabled = !working, modifier = Modifier.weight(1f)) {
-            if (working) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Continue")
+        OutlinedButton(
+            onClick = {
+                if (phase == 1) { phase = 0; onConfirm("") } else onBack()
+            },
+            enabled = !working,
+            modifier = Modifier.weight(1f),
+        ) { Text("Back") }
+        Button(
+            onClick = {
+                if (phase == 0) {
+                    if (secret.length >= 4) phase = 1
+                } else {
+                    onNext()
+                }
+            },
+            enabled = !working && (if (phase == 0) secret.length >= 4 else confirm.isNotEmpty()),
+            modifier = Modifier.weight(1f),
+        ) {
+            if (working) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Text(if (phase == 0) "Next" else "Create")
         }
     }
 }

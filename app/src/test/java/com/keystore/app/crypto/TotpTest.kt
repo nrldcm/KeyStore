@@ -12,10 +12,15 @@ class TotpTest {
 
     @Test
     fun matchesRfc6238Sha1Vectors() {
-        // Values are the last 6 digits of the published 8-digit RFC vectors.
+        // Values are the last 6 digits of the published 8-digit RFC vectors:
+        //   T=59         -> 94287082
+        //   T=1111111109 -> 07081804
+        //   T=1111111111 -> 14050471
+        //   T=1234567890 -> 89005924
         assertEquals("287082", Totp.generate(secret, 59_000L, algorithm = Totp.Algorithm.SHA1))
         assertEquals("081804", Totp.generate(secret, 1_111_111_109_000L, algorithm = Totp.Algorithm.SHA1))
-        assertEquals("050471", Totp.generate(secret, 1_234_567_890_000L, algorithm = Totp.Algorithm.SHA1))
+        assertEquals("050471", Totp.generate(secret, 1_111_111_111_000L, algorithm = Totp.Algorithm.SHA1))
+        assertEquals("005924", Totp.generate(secret, 1_234_567_890_000L, algorithm = Totp.Algorithm.SHA1))
     }
 
     @Test

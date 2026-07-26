@@ -80,7 +80,7 @@ class AppSettings(private val context: Context) {
         if (value == null) it.remove(Keys.backupFolderUri) else it[Keys.backupFolderUri] = value
     }
 
-    private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+    private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit(block)
     }
 }

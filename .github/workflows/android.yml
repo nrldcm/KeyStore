@@ -107,6 +107,20 @@ jobs:
           KEY_PASSWORD: ${{ steps.keystore.outputs.key_pass }}
         run: ./gradlew assembleRelease bundleRelease --console=plain
 
+      # Also stage fixed-name copies so a website can link to a permanent URL
+      # that always serves the newest build:
+      #   https://github.com/<owner>/<repo>/releases/latest/download/KeyStore.apk
+      # The "latest/download/<name>" redirect only works when the asset name is
+      # identical across releases, hence these un-versioned copies.
+      - name: Stage stable-named APK/AAB for the permanent download link
+        run: |
+          set -e
+          mkdir -p release-assets
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          aab=$(ls app/build/outputs/bundle/release/*.aab | head -n1)
+          cp "$apk" release-assets/KeyStore.apk
+          cp "$aab" release-assets/KeyStore.aab
+
       - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
@@ -133,6 +147,10 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: KeyStore v1.0.${{ github.run_number }}
           generate_release_notes: true
+          # Both the versioned files (for the releases page) and the fixed-name
+          # copies (for the permanent latest-download link) are attached.
           files: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+            release-assets/KeyStore.apk
+            release-assets/KeyStore.aab

@@ -37,14 +37,17 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      - name: Compile (fast fail, clean errors)
+        run: ./gradlew compileDebugKotlin --console=plain -q
+
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --console=plain
 
       - name: Lint (report only)
-        run: ./gradlew lintDebug --stacktrace || true
+        run: ./gradlew lintDebug --console=plain || true
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --console=plain
 
       - name: Prepare release keystore
         id: keystore
@@ -79,7 +82,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ steps.keystore.outputs.store_pass }}
           KEY_ALIAS: ${{ steps.keystore.outputs.key_alias }}
           KEY_PASSWORD: ${{ steps.keystore.outputs.key_pass }}
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assembleRelease --console=plain
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

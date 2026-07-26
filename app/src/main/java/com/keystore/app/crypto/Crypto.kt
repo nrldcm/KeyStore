@@ -2,7 +2,6 @@ package com.keystore.app.crypto
 
 import android.util.Base64
 import java.security.SecureRandom
-import java.security.spec.KeySpec
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -55,7 +54,7 @@ object Crypto {
 
     /** Derive a 256-bit AES key from a user secret. [secret] is wiped by the caller. */
     fun deriveKey(secret: CharArray, salt: ByteArray, iterations: Int = PBKDF2_ITERATIONS): SecretKey {
-        val spec: KeySpec = PBEKeySpec(secret, salt, iterations, KEY_BYTES * 8)
+        val spec = PBEKeySpec(secret, salt, iterations, KEY_BYTES * 8)
         val factory = SecretKeyFactory.getInstance(PBKDF2)
         val keyBytes = factory.generateSecret(spec).encoded
         try {

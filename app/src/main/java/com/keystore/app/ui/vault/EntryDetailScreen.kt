@@ -58,6 +58,7 @@ import com.keystore.app.ui.secureCopy
 import com.keystore.app.ui.theme.MonoStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

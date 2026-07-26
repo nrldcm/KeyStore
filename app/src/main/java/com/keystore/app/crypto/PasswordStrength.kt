@@ -60,7 +60,7 @@ object PasswordStrength {
             score = 0
             suggestions.add(0, "This is a commonly used password")
         }
-        if (password.distinctBy { it }.size <= 2) {
+        if (password.toSet().size <= 2) {
             score = minOf(score, 1)
             suggestions.add("Avoid repeating the same characters")
         }

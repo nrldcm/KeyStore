@@ -179,6 +179,12 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
                 checked = settings.blockScreenshots,
                 onCheckedChange = { v -> scope.launch { graph.settings.setBlockScreenshots(v) } },
             )
+            SwitchRow(
+                title = "Block on insecure device",
+                subtitle = "Refuse to unlock if Developer Options, USB debugging, root, or a debugger are detected",
+                checked = settings.blockOnInsecureDevice,
+                onCheckedChange = { v -> scope.launch { graph.settings.setBlockOnInsecureDevice(v) } },
+            )
             ClickableRow(
                 title = "Clipboard auto-clear",
                 subtitle = "${settings.clipboardClearSeconds}s after copying a secret",

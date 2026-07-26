@@ -35,6 +35,7 @@ class AppSettings(private val context: Context) {
         val crashReportsEnabled = booleanPreferencesKey("crash_reports_enabled")
         val telegramBotToken = stringPreferencesKey("telegram_bot_token")
         val telegramChatId = stringPreferencesKey("telegram_chat_id")
+        val blockOnInsecureDevice = booleanPreferencesKey("block_on_insecure_device")
     }
 
     data class Settings(
@@ -56,6 +57,9 @@ class AppSettings(private val context: Context) {
         val crashReportsEnabled: Boolean = false,
         val telegramBotToken: String = "",
         val telegramChatId: String = "",
+        // Block unlocking when Developer Options / USB debugging / root / debugger
+        // are detected (enforced in release builds only).
+        val blockOnInsecureDevice: Boolean = true,
     )
 
     val flow: Flow<Settings> = context.dataStore.data.map { p ->
@@ -73,6 +77,7 @@ class AppSettings(private val context: Context) {
             crashReportsEnabled = p[Keys.crashReportsEnabled] ?: false,
             telegramBotToken = p[Keys.telegramBotToken] ?: "",
             telegramChatId = p[Keys.telegramChatId] ?: "",
+            blockOnInsecureDevice = p[Keys.blockOnInsecureDevice] ?: true,
         )
     }
 
@@ -92,6 +97,7 @@ class AppSettings(private val context: Context) {
     suspend fun setCrashReportsEnabled(value: Boolean) = edit { it[Keys.crashReportsEnabled] = value }
     suspend fun setTelegramBotToken(value: String) = edit { it[Keys.telegramBotToken] = value }
     suspend fun setTelegramChatId(value: String) = edit { it[Keys.telegramChatId] = value }
+    suspend fun setBlockOnInsecureDevice(value: Boolean) = edit { it[Keys.blockOnInsecureDevice] = value }
 
     private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit(block)

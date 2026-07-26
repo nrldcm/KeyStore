@@ -5,8 +5,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.keystore.app.BuildConfig
+import com.keystore.app.data.AppSettings
+import com.keystore.app.security.SecurityGate
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -31,6 +43,29 @@ fun RootScreen() {
 
     val initialized by manager.initialized.collectAsState()
     val unlocked by manager.unlocked.collectAsState()
+
+    // ---- Device security gate --------------------------------------------
+    // Refuse to open the vault while Developer Options / USB debugging / root /
+    // a debugger are present. Enforced in release builds only so the debug
+    // build stays developable. Re-checks whenever the app returns to the fore.
+    val context = LocalContext.current
+    val settings by graph.settings.flow.collectAsState(initial = AppSettings.Settings())
+    var gateStatus by remember { mutableStateOf(SecurityGate.check(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) gateStatus = SecurityGate.check(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val gateEnforced = settings.blockOnInsecureDevice && !BuildConfig.DEBUG
+    if (gateEnforced && gateStatus.isCompromised) {
+        LaunchedEffect(gateStatus) { manager.lock() } // drop the key if it was open
+        SecurityBlockScreen(status = gateStatus, onRecheck = { gateStatus = SecurityGate.check(context) })
+        return
+    }
 
     AnimatedContent(
         targetState = initialized to unlocked,

@@ -61,8 +61,9 @@ class AppSettings(private val context: Context) {
         // Block unlocking when Developer Options / USB debugging / root / debugger
         // are detected (enforced in release builds only).
         val blockOnInsecureDevice: Boolean = true,
-        // Theme: "system", "light", or "dark". Defaults to light (white UI).
-        val themeMode: String = "light",
+        // Theme: "system", "light", or "dark". Defaults to system so it follows
+        // the phone's day/night mode automatically.
+        val themeMode: String = "system",
     )
 
     val flow: Flow<Settings> = context.dataStore.data.map { p ->

@@ -468,6 +468,7 @@ private fun ScreenScaffold(content: @Composable androidx.compose.foundation.layo
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
     )
 }

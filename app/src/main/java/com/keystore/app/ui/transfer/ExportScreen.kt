@@ -1,7 +1,9 @@
 package com.keystore.app.ui.transfer
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -9,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.OutlinedButton
+import java.io.File
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -72,6 +78,30 @@ fun ExportScreen(onBack: () -> Unit) {
         saveLauncher.launch("keystore-vault.ksvault")
     }
 
+    // Reliable path to Google Drive / email: share the encrypted file via the
+    // system share sheet (Drive's SAF folder support was removed by Google, so
+    // sharing is the dependable way to get a backup into Drive).
+    fun shareExport() {
+        val vault = graph.vaultManager.vault.value ?: return
+        val bytes = cloudBackup.buildExportBytes(vault)
+        if (bytes == null) { showMasterPw = true; return }
+        status = try {
+            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val file = File(dir, "keystore-vault.ksvault")
+            file.writeBytes(bytes)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(send, "Share encrypted backup"))
+            "Pick Google Drive (or email) in the share sheet. Restore with your master password."
+        } catch (e: Exception) {
+            "Could not share: ${e.message}"
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -108,7 +138,13 @@ fun ExportScreen(onBack: () -> Unit) {
             }
 
             Button(onClick = { createAndSave() }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (masterPwSet) "Create & save encrypted export" else "Set password & export")
+                Text(if (masterPwSet) "Create & save to a file" else "Set password & export")
+            }
+
+            OutlinedButton(onClick = { shareExport() }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Share, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Share to Google Drive / email")
             }
 
             status?.let {

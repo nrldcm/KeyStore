@@ -17,7 +17,9 @@ android {
     defaultConfig {
         applicationId = "com.keystore.app"
         minSdk = 26
-        targetSdk = 35
+        // 34 keeps traditional (non edge-to-edge) system bars so status/nav bars
+        // stay readable and match the app theme cleanly. compileSdk stays 35.
+        targetSdk = 34
         versionCode = 1 + buildNumber
         versionName = appVersionName
 
@@ -101,6 +103,9 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     implementation(libs.androidx.biometric)
+    // Force a modern fragment so Compose ActivityResult launchers don't hit the
+    // "Can only use lower 16 bits for requestCode" crash under FragmentActivity.
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.documentfile)
     implementation(libs.zxing.android.embedded)

@@ -4,8 +4,10 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.keystore.app.data.AppSettings
 import com.keystore.app.ui.RootScreen
@@ -42,7 +44,22 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val settings by graph.settings.flow.collectAsState(initial = AppSettings.Settings())
-            KeyStoreTheme(darkTheme = resolveDarkTheme(settings.themeMode)) {
+            val dark = resolveDarkTheme(settings.themeMode)
+
+            // Make the system bars match the app theme (not the OS night setting),
+            // so the clock/battery icons and nav bar stay readable in both modes.
+            LaunchedEffect(dark) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+                val barColor = if (dark) 0xFF0F1115.toInt() else 0xFFFFFFFF.toInt()
+                @Suppress("DEPRECATION")
+                window.statusBarColor = barColor
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = barColor
+            }
+
+            KeyStoreTheme(darkTheme = dark) {
                 RootScreen()
             }
         }

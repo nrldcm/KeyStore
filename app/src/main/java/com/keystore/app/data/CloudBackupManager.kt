@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
  * [ExportManager]) before it leaves app storage, so the destination folder only
  * ever sees ciphertext. Automatic backups reuse the keystore-wrapped password so
  * they can run unattended after a change; the "Force backup" action does the
- * same on demand and keeps a timestamped copy.
+ * same on demand. Both write to ONE fixed-name file that is overwritten every
+ * time, so there is never any doubt about which backup is the latest.
  */
 class CloudBackupManager(
     private val context: Context,
@@ -58,48 +59,45 @@ class CloudBackupManager(
             if (!s.autoCloudBackup || s.backupFolderUri == null) return@launch
             val pw = backupKeyStore.readPassphrase() ?: return@launch
             val bytes = exportManager.exportWithPassphrase(vault, pw, clock())
-            runCatching { write(Uri.parse(s.backupFolderUri), LATEST_NAME, bytes, overwrite = true) }
+            runCatching { write(Uri.parse(s.backupFolderUri), BACKUP_NAME, bytes) }
         }
     }
 
-    /** Manual "Force backup now". Writes a timestamped file. */
+    /** Manual "Force backup now". Overwrites the single backup file. */
     suspend fun forceBackup(vault: Vault): BackupResult {
         val s = settings.flow.first()
         val folder = s.backupFolderUri ?: return BackupResult.NoFolder
         val pw = backupKeyStore.readPassphrase() ?: return BackupResult.NoMasterPassword
         return try {
-            val now = clock()
-            val bytes = exportManager.exportWithPassphrase(vault, pw, now)
-            val name = "keystore-backup-${stamp(now)}.ksvault"
+            val bytes = exportManager.exportWithPassphrase(vault, pw, clock())
             withContext(Dispatchers.IO) {
-                write(Uri.parse(folder), name, bytes, overwrite = false)
-                // Also refresh the "latest" pointer so restore is easy.
-                write(Uri.parse(folder), LATEST_NAME, bytes, overwrite = true)
+                write(Uri.parse(folder), BACKUP_NAME, bytes)
             }
-            BackupResult.Success(name)
+            BackupResult.Success(BACKUP_NAME)
         } catch (e: Exception) {
             BackupResult.Error(e.message ?: "Backup failed")
         }
     }
 
-    private fun write(treeUri: Uri, name: String, bytes: ByteArray, overwrite: Boolean) {
+    /**
+     * Writes [bytes] to a single fixed-name file inside the chosen folder,
+     * overwriting whatever was there before. If the file already exists we reuse
+     * it (instead of letting the provider create a "name (1)" duplicate), so the
+     * user always sees exactly one backup with the same name.
+     */
+    private fun write(treeUri: Uri, name: String, bytes: ByteArray) {
         val tree = DocumentFile.fromTreeUri(context, treeUri)
             ?: throw IllegalStateException("Backup folder is not accessible")
-        val existing = tree.findFile(name)
-        val target = when {
-            existing != null && overwrite -> existing
-            existing != null -> existing // same name: overwrite content anyway
-            else -> tree.createFile("application/octet-stream", name)
-                ?: throw IllegalStateException("Could not create backup file")
-        }
+        val target = tree.findFile(name)
+            ?: tree.createFile("application/octet-stream", name)
+            ?: throw IllegalStateException("Could not create backup file")
+        // "wt" truncates, so the previous contents are fully replaced.
         context.contentResolver.openOutputStream(target.uri, "wt")?.use { it.write(bytes) }
             ?: throw IllegalStateException("Could not open backup file for writing")
     }
 
-    private fun stamp(millis: Long): String =
-        java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date(millis))
-
     companion object {
-        private const val LATEST_NAME = "keystore-backup-latest.ksvault"
+        // One fixed name, no timestamp — always overwritten in place.
+        private const val BACKUP_NAME = "KeyStore-backup.ksvault"
     }
 }

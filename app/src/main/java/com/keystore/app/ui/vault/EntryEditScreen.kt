@@ -157,8 +157,10 @@ fun EntryEditScreen(entryId: String, onDone: () -> Unit) {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
             setPrompt("Scan the 2FA QR code")
             setBeepEnabled(false)
-            setOrientationLocked(false)
+            setOrientationLocked(true)
             setBarcodeImageEnabled(false)
+            // Use our square QR viewfinder instead of the wide barcode default.
+            setCaptureActivity(com.keystore.app.scan.QrScanActivity::class.java)
         }
         scanLauncher.launch(options)
     }

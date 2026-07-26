@@ -130,3 +130,33 @@ fun AutoLockDialog(current: Long, onDismiss: () -> Unit, onSelect: (Long) -> Uni
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
     )
 }
+
+@Composable
+fun ThemeDialog(current: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+    val options = listOf(
+        "light" to "Light",
+        "dark" to "Dark",
+        "system" to "Follow system",
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Theme") },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = current == value, onClick = { onSelect(value) })
+                            .height(48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = current == value, onClick = { onSelect(value) })
+                        Text(label)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
+}

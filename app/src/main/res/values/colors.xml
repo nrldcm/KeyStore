@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ks_background">#0F1115</color>
-    <color name="ks_primary">#4F6BED</color>
-    <color name="ic_launcher_background">#12141A</color>
+    <!-- Light is the default; a night override lives in values-night/colors.xml. -->
+    <color name="ks_background">#FFFFFF</color>
+    <color name="ks_primary">#E23744</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

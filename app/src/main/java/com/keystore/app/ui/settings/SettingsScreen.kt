@@ -74,6 +74,7 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
     var showMasterPw by remember { mutableStateOf(false) }
     var masterPwSet by remember { mutableStateOf(cloudBackup.hasMasterPassword) }
     var showCrashConfig by remember { mutableStateOf(false) }
+    var showTheme by remember { mutableStateOf(false) }
 
     val biometricPossible = activity != null && BiometricAuth.isAvailable(activity)
 
@@ -339,6 +340,18 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
             )
 
             Spacer(Modifier.height(20.dp))
+            SectionHeader("Appearance")
+            ClickableRow(
+                title = "Theme",
+                subtitle = when (settings.themeMode) {
+                    "dark" -> "Dark"
+                    "system" -> "Follow system"
+                    else -> "Light"
+                },
+                onClick = { showTheme = true },
+            )
+
+            Spacer(Modifier.height(20.dp))
             SectionHeader("About")
             ClickableRow(
                 title = "About KeyStore",
@@ -369,6 +382,14 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
                 showMasterPw = false
                 message = "Master backup password saved"
             },
+        )
+    }
+
+    if (showTheme) {
+        ThemeDialog(
+            current = settings.themeMode,
+            onDismiss = { showTheme = false },
+            onSelect = { mode -> scope.launch { graph.settings.setThemeMode(mode) }; showTheme = false },
         )
     }
 

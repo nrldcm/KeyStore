@@ -53,26 +53,45 @@ jobs:
         id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
           KEYDIR="$RUNNER_TEMP/keystore"
           mkdir -p "$KEYDIR"
           KS="$KEYDIR/release.jks"
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
-            echo "store_pass=${{ secrets.KEYSTORE_PASSWORD }}" >> "$GITHUB_OUTPUT"
-            echo "key_alias=${{ secrets.KEY_ALIAS }}" >> "$GITHUB_OUTPUT"
-            echo "key_pass=${{ secrets.KEY_PASSWORD }}" >> "$GITHUB_OUTPUT"
-          else
-            # No secret provided: generate an ephemeral keystore so the release
-            # build is still signed and installable.
-            keytool -genkeypair -v -keystore "$KS" \
+
+          use_ephemeral() {
+            rm -f "$KS"
+            keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 \
               -storepass keystore -keypass keystore -alias keystore \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=KeyStore, OU=App, O=KeyStore, L=NA, S=NA, C=NA"
-            echo "store_pass=keystore" >> "$GITHUB_OUTPUT"
-            echo "key_alias=keystore" >> "$GITHUB_OUTPUT"
-            echo "key_pass=keystore" >> "$GITHUB_OUTPUT"
+            {
+              echo "store_pass=keystore"
+              echo "key_alias=keystore"
+              echo "key_pass=keystore"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            # Strip any whitespace/newlines before decoding (a common cause of a
+            # corrupt keystore).
+            echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KS" 2>/dev/null || true
+            if keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" >/dev/null 2>&1; then
+              echo "Using the provided release keystore."
+              {
+                echo "store_pass=$KEYSTORE_PASSWORD"
+                echo "key_alias=$KEY_ALIAS"
+                echo "key_pass=$KEY_PASSWORD"
+              } >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::KEYSTORE_BASE64/KEYSTORE_PASSWORD did not produce a readable keystore — falling back to a throwaway key. Re-check the secret (base64 -w0 of your .jks) and the password."
+              use_ephemeral
+            fi
+          else
+            use_ephemeral
           fi
           echo "path=$KS" >> "$GITHUB_OUTPUT"
 

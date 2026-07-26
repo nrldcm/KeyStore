@@ -36,6 +36,7 @@ class AppSettings(private val context: Context) {
         val telegramBotToken = stringPreferencesKey("telegram_bot_token")
         val telegramChatId = stringPreferencesKey("telegram_chat_id")
         val blockOnInsecureDevice = booleanPreferencesKey("block_on_insecure_device")
+        val themeMode = stringPreferencesKey("theme_mode")
     }
 
     data class Settings(
@@ -60,6 +61,8 @@ class AppSettings(private val context: Context) {
         // Block unlocking when Developer Options / USB debugging / root / debugger
         // are detected (enforced in release builds only).
         val blockOnInsecureDevice: Boolean = true,
+        // Theme: "system", "light", or "dark". Defaults to light (white UI).
+        val themeMode: String = "light",
     )
 
     val flow: Flow<Settings> = context.dataStore.data.map { p ->
@@ -78,6 +81,7 @@ class AppSettings(private val context: Context) {
             telegramBotToken = p[Keys.telegramBotToken] ?: "",
             telegramChatId = p[Keys.telegramChatId] ?: "",
             blockOnInsecureDevice = p[Keys.blockOnInsecureDevice] ?: true,
+            themeMode = p[Keys.themeMode] ?: "light",
         )
     }
 
@@ -98,6 +102,7 @@ class AppSettings(private val context: Context) {
     suspend fun setTelegramBotToken(value: String) = edit { it[Keys.telegramBotToken] = value }
     suspend fun setTelegramChatId(value: String) = edit { it[Keys.telegramChatId] = value }
     suspend fun setBlockOnInsecureDevice(value: Boolean) = edit { it[Keys.blockOnInsecureDevice] = value }
+    suspend fun setThemeMode(value: String) = edit { it[Keys.themeMode] = value }
 
     private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit(block)

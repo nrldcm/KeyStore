@@ -4,9 +4,13 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.fragment.app.FragmentActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.lifecycleScope
+import com.keystore.app.data.AppSettings
 import com.keystore.app.ui.RootScreen
 import com.keystore.app.ui.theme.KeyStoreTheme
+import com.keystore.app.ui.theme.resolveDarkTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -37,7 +41,8 @@ class MainActivity : FragmentActivity() {
         applyScreenSecurity()
 
         setContent {
-            KeyStoreTheme {
+            val settings by graph.settings.flow.collectAsState(initial = AppSettings.Settings())
+            KeyStoreTheme(darkTheme = resolveDarkTheme(settings.themeMode)) {
                 RootScreen()
             }
         }

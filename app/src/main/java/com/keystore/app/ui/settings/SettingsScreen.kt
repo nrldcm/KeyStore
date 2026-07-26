@@ -259,28 +259,6 @@ fun SettingsScreen(onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Un
             )
 
             Spacer(Modifier.height(20.dp))
-            SectionHeader("On-device backup")
-            SwitchRow(
-                title = "Local encrypted backup",
-                subtitle = "Keep an encrypted, chunked copy only this app can read",
-                checked = settings.autoBackupEnabled,
-                onCheckedChange = { v ->
-                    scope.launch { graph.settings.setAutoBackupEnabled(v) }
-                    manager.setAutoBackup(v)
-                },
-            )
-            if (manager.hasAutoBackup()) {
-                ClickableRow(
-                    title = "Restore from local backup",
-                    subtitle = "Recover entries from the on-device encrypted copy",
-                    onClick = {
-                        val ok = manager.restoreFromAutoBackup()
-                        message = if (ok) "Restored from local backup" else "No local backup to restore"
-                    },
-                )
-            }
-
-            Spacer(Modifier.height(20.dp))
             SectionHeader("Permissions")
             ClickableRow(
                 title = "Camera",

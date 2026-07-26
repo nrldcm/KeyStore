@@ -169,15 +169,28 @@ class VaultManager(
     }
 
     private fun finishUnlock(cfg: SecurityConfig, unlockedDek: SecretKey) {
+        config = cfg
+        dek = unlockedDek
         val blob = storage.readVaultBlob()
         val loaded = if (blob == null) {
-            Vault()
+            // The main vault file is missing (lost or corrupted). Silently rebuild
+            // it from the on-device encrypted backup if one exists — this is the
+            // only place that backup is ever used; there's no user-facing control.
+            val recovered = runCatching {
+                autoBackup.restore(unlockedDek)?.let {
+                    json.decodeFromString(Vault.serializer(), it.decodeToString())
+                }
+            }.getOrNull()
+            if (recovered != null) {
+                persistVault(recovered)
+                recovered
+            } else {
+                Vault()
+            }
         } else {
             val plaintext = Crypto.decrypt(unlockedDek, blob)
             json.decodeFromString(Vault.serializer(), plaintext.decodeToString())
         }
-        config = cfg
-        dek = unlockedDek
         _vault.value = loaded
         _unlocked.value = true
     }

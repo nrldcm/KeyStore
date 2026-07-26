@@ -53,7 +53,12 @@ fun AboutScreen(onBack: () -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
             Text("KeyStore", style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(4.dp))
+            Text(
+                "Secure Personal Vault",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(6.dp))
             Text(
                 "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 style = MaterialTheme.typography.bodyMedium,
@@ -82,4 +87,4 @@ fun AboutScreen(onBack: () -> Unit) {
 }
 
 // Change this to your preferred display name.
-private const val AUTHOR = "nrldcm"
+private const val AUTHOR = "Norell Mantilla"

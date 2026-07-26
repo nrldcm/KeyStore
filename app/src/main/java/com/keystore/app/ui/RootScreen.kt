@@ -5,6 +5,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,21 +79,23 @@ fun RootScreen() {
     var inWizard by remember { mutableStateOf(!manager.isInitialized()) }
     LaunchedEffect(initialized) { if (!initialized) inWizard = true } // re-enter after a wipe
 
-    val screen = when {
-        inWizard -> "setup"
-        !unlocked -> "lock"
-        else -> "main"
+    if (inWizard) {
+        SetupScreen(onComplete = { inWizard = false })
+        return
     }
 
-    AnimatedContent(
-        targetState = screen,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "root",
-    ) { target ->
-        when (target) {
-            "setup" -> SetupScreen(onComplete = { inWizard = false })
-            "lock" -> LockScreen()
-            else -> AuthenticatedNav()
+    // Keep the authenticated navigation composed at all times and draw the lock
+    // screen as an OPAQUE overlay when locked. That way an in-progress entry (or
+    // any screen you were on) is preserved across an auto-lock — switching apps
+    // and coming back doesn't wipe your work. The DEK is still dropped on lock, so
+    // no decrypted vault data is retained, and the overlay + FLAG_SECURE keep the
+    // covered content from being seen.
+    Box(Modifier.fillMaxSize()) {
+        AuthenticatedNav()
+        if (!unlocked) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                LockScreen()
+            }
         }
     }
 }

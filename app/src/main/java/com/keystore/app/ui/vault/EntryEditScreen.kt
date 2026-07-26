@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +64,7 @@ import com.keystore.app.data.model.EntryCategory
 import com.keystore.app.data.model.FieldType
 import com.keystore.app.data.model.VaultEntry
 import com.keystore.app.logo.BrandCatalog
+import com.keystore.app.ui.LogoAvatarCore
 import com.keystore.app.ui.defaultLabel
 import com.keystore.app.ui.rememberGraph
 import com.journeyapps.barcodescanner.ScanContract
@@ -111,6 +113,7 @@ fun EntryEditScreen(entryId: String, onDone: () -> Unit) {
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var favorite by remember { mutableStateOf(existing?.favorite ?: false) }
     var showServicePicker by remember { mutableStateOf(false) }
+    var showWebsiteSuggestions by remember { mutableStateOf(false) }
 
     val fields: SnapshotStateList<EditField> = remember {
         (existing?.fields?.map {
@@ -241,12 +244,35 @@ fun EntryEditScreen(entryId: String, onDone: () -> Unit) {
 
             OutlinedTextField(
                 value = website,
-                onValueChange = { website = it },
+                onValueChange = { website = it; showWebsiteSuggestions = it.isNotBlank() },
                 label = { Text("Website (for logo)") },
                 placeholder = { Text("e.g. facebook.com") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (showWebsiteSuggestions) {
+                val suggestions = remember(website) { BrandCatalog.search(website).take(5) }
+                suggestions.forEach { brand ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                website = brand.domain
+                                if (title.isBlank()) title = brand.name
+                                showWebsiteSuggestions = false
+                            }
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LogoAvatarCore(domain = brand.domain, color = brand.color, initial = brand.initial, size = 30.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(brand.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(brand.domain, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
 
             Text("Category", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

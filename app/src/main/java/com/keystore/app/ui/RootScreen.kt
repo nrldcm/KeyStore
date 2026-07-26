@@ -47,6 +47,7 @@ import com.keystore.app.ui.vault.VaultListScreen
 import com.keystore.app.ui.transfer.ExportScreen
 import com.keystore.app.ui.transfer.ImportScreen
 import com.keystore.app.ui.settings.AboutScreen
+import com.keystore.app.ui.settings.LicensesScreen
 import com.keystore.app.ui.settings.SettingsScreen
 
 /**
@@ -185,10 +186,14 @@ private fun AuthenticatedNav() {
                     onExport = { navController.navigate("export") },
                     onImport = { navController.navigate("import") },
                     onAbout = { navController.navigate("about") },
+                    onLicenses = { navController.navigate("licenses") },
                 )
             }
             composable("about") {
                 AboutScreen(onBack = { navController.popBackStack() })
+            }
+            composable("licenses") {
+                LicensesScreen(onBack = { navController.popBackStack() })
             }
             composable("export") {
                 ExportScreen(onBack = { navController.popBackStack() })

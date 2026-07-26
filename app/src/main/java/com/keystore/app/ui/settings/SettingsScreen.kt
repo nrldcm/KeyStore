@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Unit, onLicenses: () -> Unit) {
     val graph = rememberGraph()
     val manager = graph.vaultManager
     val context = LocalContext.current
@@ -301,6 +301,11 @@ fun SettingsScreen(onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Un
                 title = "About KeyStore",
                 subtitle = "Version ${BuildConfig.VERSION_NAME} · author · security summary",
                 onClick = onAbout,
+            )
+            ClickableRow(
+                title = "Open-source licenses",
+                subtitle = "Credits for the libraries KeyStore is built with",
+                onClick = onLicenses,
             )
         }
     }

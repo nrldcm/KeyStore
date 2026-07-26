@@ -346,16 +346,11 @@ fun SettingsScreen(onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Un
     }
 
     if (confirmWipe) {
-        AlertDialog(
-            onDismissRequest = { confirmWipe = false },
-            title = { Text("Reset app?") },
-            text = { Text("This permanently erases your vault, security settings, and all entries on this device. It cannot be undone. Make sure you have an export first.") },
-            confirmButton = {
-                TextButton(onClick = { confirmWipe = false; manager.wipeEverything() }) {
-                    Text("Erase everything", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Cancel") } },
+        ResetAppDialog(
+            lockType = manager.lockType() ?: com.keystore.app.data.model.LockType.PIN,
+            onDismiss = { confirmWipe = false },
+            onVerify = { secret -> manager.verifySecret(secret.toCharArray()) },
+            onConfirmed = { confirmWipe = false; manager.wipeEverything() },
         )
     }
 

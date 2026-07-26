@@ -148,6 +148,23 @@ class VaultManager(
         }
     }
 
+    /**
+     * Verify [secret] against the stored lock WITHOUT changing state. Used to
+     * gate destructive actions (e.g. resetting the app) behind the PIN/password
+     * even while the vault is already unlocked.
+     */
+    fun verifySecret(secret: CharArray): Boolean {
+        val cfg = config ?: storage.readSecurityConfig() ?: return false
+        return try {
+            val inner = innerWrapFor(cfg)
+            val kek = Crypto.deriveKey(secret, Crypto.unb64(cfg.kdfSalt), cfg.kdfIterations)
+            Crypto.decrypt(kek, inner)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** Build the [Cipher] a BiometricPrompt must authorise before we can unlock. */
     fun biometricUnlockCipher(): Cipher? {
         val cfg = storage.readSecurityConfig() ?: return null

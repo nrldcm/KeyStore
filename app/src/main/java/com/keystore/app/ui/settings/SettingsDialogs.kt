@@ -99,6 +99,71 @@ fun ChangeSecretDialog(onDismiss: () -> Unit, onConfirm: (String, LockType) -> U
     )
 }
 
+/**
+ * Guards the irreversible "Reset app" action behind the user's PIN / password.
+ * [onVerify] returns true when the entered secret is correct; only then is
+ * [onConfirmed] invoked to actually wipe.
+ */
+@Composable
+fun ResetAppDialog(
+    lockType: LockType,
+    onDismiss: () -> Unit,
+    onVerify: (String) -> Boolean,
+    onConfirmed: () -> Unit,
+) {
+    val isPin = lockType == LockType.PIN
+    var secret by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reset app?") },
+        text = {
+            Column {
+                Text(
+                    "This permanently erases your vault, security settings, and all entries on this device. It cannot be undone — make sure you have a backup or export first.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Enter your ${if (isPin) "PIN" else "password"} to confirm.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = secret,
+                    onValueChange = { secret = it; error = null },
+                    label = { Text(if (isPin) "PIN" else "Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (isPin) KeyboardType.NumberPassword else KeyboardType.Password,
+                    ),
+                    isError = error != null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (error != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = secret.isNotEmpty(),
+                onClick = {
+                    if (onVerify(secret)) onConfirmed()
+                    else error = "Wrong ${if (isPin) "PIN" else "password"}"
+                },
+            ) {
+                Text("Erase everything", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
 @Composable
 fun AutoLockDialog(current: Long, onDismiss: () -> Unit, onSelect: (Long) -> Unit) {
     val options = listOf(

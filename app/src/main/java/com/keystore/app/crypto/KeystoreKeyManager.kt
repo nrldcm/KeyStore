@@ -30,6 +30,7 @@ class KeystoreKeyManager {
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "keystore_biometric_dek_wrap_v1"
+        private const val DEVICE_KEY_ALIAS = "keystore_device_dek_wrap_v1"
     }
 
     private fun keyStore(): KeyStore =
@@ -113,4 +114,57 @@ class KeystoreKeyManager {
         Crypto.Sealed(cipher.iv, cipher.doFinal(plaintext))
 
     fun finishDecrypt(cipher: Cipher, ct: ByteArray): ByteArray = cipher.doFinal(ct)
+
+    // ---- Device key: hardware binding for the PIN/password path -----------
+    //
+    // A non-exportable AES key that requires NO per-use auth (so unlock is
+    // transparent) but only works while the device is unlocked. Used to add a
+    // hardware layer over the password-derived DEK wrap, so a stolen
+    // security.json/vault.bin can't be brute-forced off-device — the attacker
+    // would also need this key, which never leaves the secure element.
+
+    fun hasDeviceKey(): Boolean = keyStore().containsAlias(DEVICE_KEY_ALIAS)
+
+    fun deleteDeviceKey() {
+        val ks = keyStore()
+        if (ks.containsAlias(DEVICE_KEY_ALIAS)) ks.deleteEntry(DEVICE_KEY_ALIAS)
+    }
+
+    private fun ensureDeviceKey(): SecretKey {
+        (keyStore().getKey(DEVICE_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+
+        val builder = KeyGenParameterSpec.Builder(
+            DEVICE_KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            builder.setUnlockedDeviceRequired(true)
+        }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setIsStrongBoxBacked(true)
+            generator.init(builder.build())
+            generator.generateKey()
+        } catch (e: StrongBoxUnavailableException) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setIsStrongBoxBacked(false)
+            generator.init(builder.build())
+            generator.generateKey()
+        }
+    }
+
+    fun deviceEncrypt(plaintext: ByteArray): Crypto.Sealed {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, ensureDeviceKey())
+        return Crypto.Sealed(cipher.iv, cipher.doFinal(plaintext))
+    }
+
+    fun deviceDecrypt(sealed: Crypto.Sealed): ByteArray {
+        val key = keyStore().getKey(DEVICE_KEY_ALIAS, null) as SecretKey
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(Crypto.GCM_TAG_BITS, sealed.iv))
+        return cipher.doFinal(sealed.ct)
+    }
 }

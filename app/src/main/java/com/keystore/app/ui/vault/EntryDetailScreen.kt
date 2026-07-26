@@ -230,7 +230,7 @@ private fun TotpFieldCard(field: CustomField) {
                     Text("$remaining", style = MaterialTheme.typography.labelSmall)
                 }
                 IconButton(onClick = {
-                    secureCopy(context, scope, field.label, code, 0)
+                    secureCopy(context, scope, field.label, code, clearSeconds = 30)
                 }) {
                     Icon(Icons.Filled.ContentCopy, contentDescription = "Copy code")
                 }

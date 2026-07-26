@@ -25,8 +25,17 @@ class LogoRepository(context: Context) {
 
     private fun fileFor(domain: String) = File(cacheDir, domain.replace('/', '_') + ".png")
 
-    suspend fun logo(domain: String?, allowNetwork: Boolean): Bitmap? {
-        if (domain.isNullOrBlank()) return null
+    /** Reduce anything (a full URL, "www.", a path) to a bare registrable host. */
+    private fun normalizeHost(raw: String): String? {
+        val host = raw.trim().lowercase()
+            .removePrefix("https://").removePrefix("http://").removePrefix("www.")
+            .substringBefore('/').substringBefore('?').substringBefore(':')
+        return host.takeIf { it.isNotBlank() && it.contains('.') }
+    }
+
+    suspend fun logo(rawDomain: String?, allowNetwork: Boolean): Bitmap? {
+        if (rawDomain.isNullOrBlank()) return null
+        val domain = normalizeHost(rawDomain) ?: return null
         memory[domain]?.let { return it }
 
         val cached = fileFor(domain)

@@ -64,20 +64,54 @@ class VaultManager(
     // ---- First-time setup ------------------------------------------------
 
     /** Create a brand-new vault protected by [secret]. Leaves the vault unlocked. */
-    fun setup(secret: CharArray, lockType: LockType) {
-        val newDek = Crypto.randomKey()
-        val salt = Crypto.randomBytes(Crypto.SALT_BYTES)
-        val kek = Crypto.deriveKey(secret, salt)
-        val wrap = Crypto.encrypt(kek, newDek.encoded)
+    /**
+     * Seal the password-derived DEK wrap with the hardware device key.
+     * Returns the outer sealed blob and whether hardware wrapping succeeded
+     * (falls back to no hardware layer if the Keystore is unavailable).
+     */
+    private fun sealWithDevice(inner: Crypto.Sealed): Pair<Crypto.Sealed, Boolean> = try {
+        keystoreKeys.deviceEncrypt(inner.iv + inner.ct) to true
+    } catch (e: Exception) {
+        inner to false
+    }
 
-        val cfg = SecurityConfig(
+    /** Peel the hardware layer (if present) to recover the password-layer wrap. */
+    private fun innerWrapFor(cfg: SecurityConfig): Crypto.Sealed {
+        val outer = Crypto.Sealed(Crypto.unb64(cfg.passwordWrapIv), Crypto.unb64(cfg.passwordWrapCt))
+        if (!cfg.hwWrapped) return outer
+        val bytes = keystoreKeys.deviceDecrypt(outer)
+        return Crypto.Sealed(
+            bytes.copyOfRange(0, Crypto.GCM_IV_BYTES),
+            bytes.copyOfRange(Crypto.GCM_IV_BYTES, bytes.size),
+        )
+    }
+
+    private fun buildSecurityConfig(
+        lockType: LockType,
+        salt: ByteArray,
+        dekBytes: ByteArray,
+        secret: CharArray,
+        base: SecurityConfig? = null,
+    ): SecurityConfig {
+        val kek = Crypto.deriveKey(secret, salt)
+        val inner = Crypto.encrypt(kek, dekBytes)
+        val (outer, hw) = sealWithDevice(inner)
+        return (base ?: SecurityConfig(
+            kdfSalt = "", kdfIterations = 0, passwordWrapIv = "", passwordWrapCt = "", createdAt = clock(),
+        )).copy(
             lockType = lockType,
             kdfSalt = Crypto.b64(salt),
             kdfIterations = Crypto.PBKDF2_ITERATIONS,
-            passwordWrapIv = Crypto.b64(wrap.iv),
-            passwordWrapCt = Crypto.b64(wrap.ct),
-            createdAt = clock(),
+            passwordWrapIv = Crypto.b64(outer.iv),
+            passwordWrapCt = Crypto.b64(outer.ct),
+            hwWrapped = hw,
         )
+    }
+
+    fun setup(secret: CharArray, lockType: LockType) {
+        val newDek = Crypto.randomKey()
+        val salt = Crypto.randomBytes(Crypto.SALT_BYTES)
+        val cfg = buildSecurityConfig(lockType, salt, newDek.encoded, secret)
         storage.writeSecurityConfig(cfg)
         config = cfg
         dek = newDek
@@ -96,18 +130,14 @@ class VaultManager(
     fun unlockWithSecret(secret: CharArray): UnlockResult {
         val cfg = storage.readSecurityConfig() ?: return UnlockResult.ERROR
         return try {
-            val kek = Crypto.deriveKey(
-                secret,
-                Crypto.unb64(cfg.kdfSalt),
-                cfg.kdfIterations,
-            )
-            val dekBytes = Crypto.decrypt(
-                kek,
-                Crypto.Sealed(Crypto.unb64(cfg.passwordWrapIv), Crypto.unb64(cfg.passwordWrapCt)),
-            )
+            // Peel the hardware layer first (needs the device key + unlocked device).
+            val inner = innerWrapFor(cfg)
+            val kek = Crypto.deriveKey(secret, Crypto.unb64(cfg.kdfSalt), cfg.kdfIterations)
+            val dekBytes = Crypto.decrypt(kek, inner)
             finishUnlock(cfg, Crypto.keyFromBytes(dekBytes))
             UnlockResult.SUCCESS
         } catch (e: javax.crypto.AEADBadTagException) {
+            // Inner GCM tag mismatch == wrong PIN/password.
             UnlockResult.WRONG_SECRET
         } catch (e: Exception) {
             UnlockResult.ERROR
@@ -189,15 +219,7 @@ class VaultManager(
         val currentDek = dek ?: return false
         val cfg = config ?: return false
         val salt = Crypto.randomBytes(Crypto.SALT_BYTES)
-        val kek = Crypto.deriveKey(newSecret, salt)
-        val wrap = Crypto.encrypt(kek, currentDek.encoded)
-        val updated = cfg.copy(
-            lockType = newLockType,
-            kdfSalt = Crypto.b64(salt),
-            kdfIterations = Crypto.PBKDF2_ITERATIONS,
-            passwordWrapIv = Crypto.b64(wrap.iv),
-            passwordWrapCt = Crypto.b64(wrap.ct),
-        )
+        val updated = buildSecurityConfig(newLockType, salt, currentDek.encoded, newSecret, base = cfg)
         storage.writeSecurityConfig(updated)
         config = updated
         return true
@@ -246,6 +268,7 @@ class VaultManager(
 
     fun wipeEverything() {
         keystoreKeys.deleteKey()
+        keystoreKeys.deleteDeviceKey()
         storage.wipe()
         autoBackup.clear()
         runCatching { onWipe() }

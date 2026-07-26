@@ -28,6 +28,12 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Secure by default, set synchronously before any frame is drawn — the
+        // async settings read below only ever relaxes it if the user opted out.
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE,
+        )
         applyScreenSecurity()
 
         setContent {

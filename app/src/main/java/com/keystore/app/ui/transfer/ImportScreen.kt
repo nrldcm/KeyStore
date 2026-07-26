@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,12 +38,16 @@ import androidx.compose.ui.unit.dp
 import com.keystore.app.data.ExportManager
 import com.keystore.app.data.model.Vault
 import com.keystore.app.ui.rememberGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportScreen(onBack: () -> Unit) {
     val graph = rememberGraph()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var fileBytes by remember { mutableStateOf<ByteArray?>(null) }
     var fileName by remember { mutableStateOf<String?>(null) }
@@ -67,19 +72,18 @@ fun ImportScreen(onBack: () -> Unit) {
 
     fun restore() {
         val bytes = fileBytes ?: return
+        if (working) return
         working = true
-        when (val outcome = graph.vaultManager.importVault(bytes, recoveryKey)) {
-            is ExportManager.ImportOutcome.Success -> {
-                working = false
-                pendingVault = outcome.vault
+        scope.launch {
+            // PBKDF2 (210k iterations) is heavy — keep it off the main thread.
+            val outcome = withContext(Dispatchers.Default) {
+                graph.vaultManager.importVault(bytes, recoveryKey)
             }
-            ExportManager.ImportOutcome.WrongKey -> {
-                working = false
-                error = "Wrong unlock key or the file was tampered with."
-            }
-            ExportManager.ImportOutcome.BadFile -> {
-                working = false
-                error = "This is not a valid KeyStore export file."
+            working = false
+            when (outcome) {
+                is ExportManager.ImportOutcome.Success -> pendingVault = outcome.vault
+                ExportManager.ImportOutcome.WrongKey -> error = "Wrong unlock key or the file was tampered with."
+                ExportManager.ImportOutcome.BadFile -> error = "This is not a valid KeyStore export file."
             }
         }
     }

@@ -300,6 +300,7 @@ private fun BiometricStep(working: Boolean, onEnable: () -> Unit, onSkip: () -> 
 @Composable
 private fun RestoreStep(graph: AppGraph, onDone: () -> Unit, onSkip: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var fileBytes by remember { mutableStateOf<ByteArray?>(null) }
     var key by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -340,15 +341,19 @@ private fun RestoreStep(graph: AppGraph, onDone: () -> Unit, onSkip: () -> Unit)
     Button(
         onClick = {
             val bytes = fileBytes ?: return@Button
+            if (working) return@Button
             working = true
-            when (val outcome = graph.vaultManager.importVault(bytes, key)) {
-                is ExportManager.ImportOutcome.Success -> {
-                    graph.vaultManager.replaceVault(outcome.vault)
-                    working = false
-                    onDone()
+            scope.launch {
+                val outcome = withContext(Dispatchers.Default) { graph.vaultManager.importVault(bytes, key) }
+                when (outcome) {
+                    is ExportManager.ImportOutcome.Success -> {
+                        graph.vaultManager.replaceVault(outcome.vault)
+                        working = false
+                        onDone()
+                    }
+                    ExportManager.ImportOutcome.WrongKey -> { working = false; error = "Wrong password/key or tampered file" }
+                    ExportManager.ImportOutcome.BadFile -> { working = false; error = "Not a valid KeyStore backup" }
                 }
-                ExportManager.ImportOutcome.WrongKey -> { working = false; error = "Wrong password/key or tampered file" }
-                ExportManager.ImportOutcome.BadFile -> { working = false; error = "Not a valid KeyStore backup" }
             }
         },
         enabled = !working && fileBytes != null && key.isNotBlank(),

@@ -104,7 +104,7 @@ fun TotpPopup(entry: VaultEntry, onDismiss: () -> Unit, onOpenDetails: () -> Uni
                                     )
                                     Text("$remaining", style = MaterialTheme.typography.labelSmall)
                                 }
-                                IconButton(onClick = { secureCopy(context, scope, "Code", code, 0) }) {
+                                IconButton(onClick = { secureCopy(context, scope, "Code", code, clearSeconds = 30) }) {
                                     Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
                                 }
                             }

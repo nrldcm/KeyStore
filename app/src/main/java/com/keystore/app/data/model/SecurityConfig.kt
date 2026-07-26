@@ -19,9 +19,12 @@ data class SecurityConfig(
     val lockType: LockType = LockType.PIN,
     val kdfSalt: String,
     val kdfIterations: Int,
-    // DEK wrapped by the password/PIN-derived key.
+    // DEK wrapped by the password/PIN-derived key. When [hwWrapped] is true this
+    // ciphertext is additionally sealed by a hardware Keystore device key, so the
+    // wrap can't be brute-forced off-device.
     val passwordWrapIv: String,
     val passwordWrapCt: String,
+    val hwWrapped: Boolean = false,
     // DEK wrapped by the biometric hardware key (present only when enabled).
     val biometricEnabled: Boolean = false,
     val biometricWrapIv: String? = null,

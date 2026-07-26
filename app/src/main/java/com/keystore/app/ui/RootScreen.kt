@@ -68,14 +68,26 @@ fun RootScreen() {
         return
     }
 
+    // The first-run wizard owns the screen until it signals completion — even
+    // though setup() unlocks the vault mid-flow (so Restore/Backup steps can run
+    // against a live vault), we must not swap to the vault list until onComplete.
+    var inWizard by remember { mutableStateOf(!manager.isInitialized()) }
+    LaunchedEffect(initialized) { if (!initialized) inWizard = true } // re-enter after a wipe
+
+    val screen = when {
+        inWizard -> "setup"
+        !unlocked -> "lock"
+        else -> "main"
+    }
+
     AnimatedContent(
-        targetState = initialized to unlocked,
+        targetState = screen,
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         label = "root",
-    ) { (isInit, isUnlocked) ->
-        when {
-            !isInit -> SetupScreen(onComplete = {})
-            !isUnlocked -> LockScreen()
+    ) { target ->
+        when (target) {
+            "setup" -> SetupScreen(onComplete = { inWizard = false })
+            "lock" -> LockScreen()
             else -> AuthenticatedNav()
         }
     }

@@ -45,8 +45,10 @@ object OtpAuth {
                 issuer = issuer,
                 account = account,
                 secret = secret,
-                digits = uri.getQueryParameter("digits")?.toIntOrNull() ?: 6,
-                period = uri.getQueryParameter("period")?.toIntOrNull() ?: 30,
+                // Coerce to sane positives — a period of 0 would divide-by-zero,
+                // and only 6/8 digits are meaningful.
+                digits = (uri.getQueryParameter("digits")?.toIntOrNull() ?: 6).coerceIn(4, 10),
+                period = (uri.getQueryParameter("period")?.toIntOrNull() ?: 30).takeIf { it > 0 } ?: 30,
                 algorithm = uri.getQueryParameter("algorithm")?.uppercase() ?: "SHA1",
             )
         } catch (e: Exception) {

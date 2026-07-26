@@ -37,20 +37,24 @@ object Totp {
         digits: Int = 6,
         algorithm: Algorithm = Algorithm.SHA1,
     ): String {
+        val p = period.coerceAtLeast(1)
+        val d = digits.coerceIn(1, 10)
         val key = Base32.decode(base32Secret)
-        val counter = (timeMillis / 1000L) / period
-        return hotp(key, counter, digits, algorithm)
+        val counter = (timeMillis / 1000L) / p
+        return hotp(key, counter, d, algorithm)
     }
 
     /** Fraction of the current period already elapsed (0f..1f) — drives the countdown ring. */
     fun progress(timeMillis: Long, period: Int = 30): Float {
-        val secondsInto = (timeMillis / 1000L) % period
-        return secondsInto.toFloat() / period.toFloat()
+        val p = period.coerceAtLeast(1)
+        val secondsInto = (timeMillis / 1000L) % p
+        return secondsInto.toFloat() / p.toFloat()
     }
 
     fun secondsRemaining(timeMillis: Long, period: Int = 30): Int {
-        val secondsInto = (timeMillis / 1000L) % period
-        return (period - secondsInto).toInt()
+        val p = period.coerceAtLeast(1)
+        val secondsInto = (timeMillis / 1000L) % p
+        return (p - secondsInto).toInt()
     }
 
     fun isValidSecret(base32Secret: String): Boolean = try {

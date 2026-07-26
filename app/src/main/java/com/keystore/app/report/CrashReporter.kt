@@ -54,22 +54,23 @@ object CrashReporter {
         runCatching { File(dir, name).writeText(report.take(MAX_LEN)) }
     }
 
-    /** Build a redacted trace: type + message + frames, following causes. */
+    /**
+     * Build the trace from the exception TYPE and stack FRAMES only. The
+     * exception message is deliberately omitted — a message is the one place a
+     * secret could end up embedded, and stack frames (class/method/file/line)
+     * are enough to locate the bug.
+     */
     private fun formatThrowable(root: Throwable): String = buildString {
         var t: Throwable? = root
         var depth = 0
         while (t != null && depth < 5) {
             if (depth > 0) appendLine("Caused by:")
-            appendLine("${t.javaClass.name}: ${redact(t.message ?: "")}")
+            appendLine(t.javaClass.name)
             t.stackTrace.take(20).forEach { appendLine("    at $it") }
             t = t.cause
             depth++
         }
     }
-
-    /** Mask long token-like runs that could carry secrets; keep readable text. */
-    private fun redact(message: String): String =
-        Regex("[A-Za-z0-9+/=_-]{16,}").replace(message, "[REDACTED]")
 
     fun hasPending(context: Context): Boolean =
         File(context.filesDir, DIR).listFiles()?.isNotEmpty() == true

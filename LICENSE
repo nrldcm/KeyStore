@@ -1,0 +1,49 @@
+KeyStore — Secure Personal Vault
+Copyright (c) 2026 Norell Mantilla. All rights reserved.
+
+FREE-TO-USE, SOURCE-AVAILABLE LICENSE
+
+This software is free to use but it is NOT open source. Please read this
+license before using or distributing the app.
+
+1. Free use
+   You may download, install, and use the KeyStore application ("the App"),
+   in its official compiled form, free of charge, for personal or commercial
+   purposes, on any number of devices, forever. No payment, account, or
+   registration is required.
+
+2. Source code
+   The source code in this repository is made visible for transparency only.
+   Being able to read it does not make it open source and grants no license to
+   it. Except where a separate written permission is given by the copyright
+   holder, you may NOT:
+     a) copy, reuse, or incorporate the source code (in whole or in part) into
+        another project;
+     b) modify the source code and distribute the result;
+     c) redistribute, sublicense, sell, or rent the App or its source code;
+     d) republish the App under another name or brand;
+     e) remove or alter the copyright, name, or attribution shown in the App.
+
+3. Permitted personal builds
+   You may build the App from this source for your own private use. You may not
+   distribute any build you make; only the official releases may be shared, and
+   only by linking to them, unmodified.
+
+4. Reverse engineering
+   You may not decompile, disassemble, or reverse engineer the App except to
+   the limited extent that applicable law expressly permits despite this
+   restriction.
+
+5. No warranty
+   THE APP AND SOURCE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+   IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+   FROM, OUT OF, OR IN CONNECTION WITH THE APP OR THE USE OR OTHER DEALINGS IN
+   THE APP. You use it entirely at your own risk, including any loss of data.
+
+6. Reservation of rights
+   All rights not expressly granted above are reserved by the copyright holder.
+
+For permissions beyond this license, contact the copyright holder.

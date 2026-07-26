@@ -106,3 +106,12 @@ app/src/main/java/com/keystore/app/
   security/   VaultManager (holds the key), biometric prompt, device gate
   ui/         the Compose screens
 ```
+
+## License
+
+KeyStore is **free to use for everyone**, but it is **not open source**. You can
+download, install, and use the app for free, forever — no account, no payment.
+The source here is visible for transparency only; it isn't licensed for reuse,
+modification, or redistribution. See [LICENSE](LICENSE) for the details.
+
+© 2026 Norell Mantilla. All rights reserved.

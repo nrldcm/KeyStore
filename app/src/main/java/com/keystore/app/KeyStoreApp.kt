@@ -9,7 +9,13 @@ import com.keystore.app.data.CloudBackupManager
 import com.keystore.app.data.ExportManager
 import com.keystore.app.data.VaultStorage
 import com.keystore.app.logo.LogoRepository
+import com.keystore.app.report.CrashReporter
 import com.keystore.app.security.VaultManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Simple hand-rolled dependency graph. No DI framework needed for an app this
@@ -23,6 +29,21 @@ class KeyStoreApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+
+        // Capture crashes locally; ship any pending sanitized reports on launch
+        // (only if the user opted in and configured their Telegram bot).
+        CrashReporter.install(this)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                val s = graph.settings.flow.first()
+                CrashReporter.sendPending(
+                    this@KeyStoreApp,
+                    enabled = s.crashReportsEnabled,
+                    botToken = s.telegramBotToken,
+                    chatId = s.telegramChatId,
+                )
+            }
+        }
     }
 }
 

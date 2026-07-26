@@ -32,6 +32,9 @@ class AppSettings(private val context: Context) {
         val autoBackupEnabled = booleanPreferencesKey("auto_backup_enabled")
         val backupFolderUri = stringPreferencesKey("backup_folder_uri")
         val autoCloudBackup = booleanPreferencesKey("auto_cloud_backup")
+        val crashReportsEnabled = booleanPreferencesKey("crash_reports_enabled")
+        val telegramBotToken = stringPreferencesKey("telegram_bot_token")
+        val telegramChatId = stringPreferencesKey("telegram_chat_id")
     }
 
     data class Settings(
@@ -49,6 +52,10 @@ class AppSettings(private val context: Context) {
         val backupFolderUri: String? = null,
         // Automatically write an encrypted backup to that folder after every change.
         val autoCloudBackup: Boolean = false,
+        // Opt-in crash reporting: sends ONLY sanitized stack traces to a Telegram bot.
+        val crashReportsEnabled: Boolean = false,
+        val telegramBotToken: String = "",
+        val telegramChatId: String = "",
     )
 
     val flow: Flow<Settings> = context.dataStore.data.map { p ->
@@ -63,6 +70,9 @@ class AppSettings(private val context: Context) {
             autoBackupEnabled = p[Keys.autoBackupEnabled] ?: true,
             backupFolderUri = p[Keys.backupFolderUri],
             autoCloudBackup = p[Keys.autoCloudBackup] ?: false,
+            crashReportsEnabled = p[Keys.crashReportsEnabled] ?: false,
+            telegramBotToken = p[Keys.telegramBotToken] ?: "",
+            telegramChatId = p[Keys.telegramChatId] ?: "",
         )
     }
 
@@ -79,6 +89,9 @@ class AppSettings(private val context: Context) {
     suspend fun setBackupFolderUri(value: String?) = edit {
         if (value == null) it.remove(Keys.backupFolderUri) else it[Keys.backupFolderUri] = value
     }
+    suspend fun setCrashReportsEnabled(value: Boolean) = edit { it[Keys.crashReportsEnabled] = value }
+    suspend fun setTelegramBotToken(value: String) = edit { it[Keys.telegramBotToken] = value }
+    suspend fun setTelegramChatId(value: String) = edit { it[Keys.telegramChatId] = value }
 
     private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.dataStore.edit(block)

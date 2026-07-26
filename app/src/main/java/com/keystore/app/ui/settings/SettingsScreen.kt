@@ -69,6 +69,7 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
     var message by remember { mutableStateOf<String?>(null) }
     var showMasterPw by remember { mutableStateOf(false) }
     var masterPwSet by remember { mutableStateOf(cloudBackup.hasMasterPassword) }
+    var showCrashConfig by remember { mutableStateOf(false) }
 
     val biometricPossible = activity != null && BiometricAuth.isAvailable(activity)
 
@@ -271,6 +272,20 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
             }
 
             Spacer(Modifier.height(20.dp))
+            SectionHeader("Diagnostics")
+            SwitchRow(
+                title = "Send crash reports",
+                subtitle = "Stack trace only — no vault data — to your Telegram bot",
+                checked = settings.crashReportsEnabled,
+                onCheckedChange = { v -> scope.launch { graph.settings.setCrashReportsEnabled(v) } },
+            )
+            ClickableRow(
+                title = "Telegram bot settings",
+                subtitle = if (settings.telegramBotToken.isNotBlank()) "Configured" else "Not set — tap to add bot token & chat id",
+                onClick = { showCrashConfig = true },
+            )
+
+            Spacer(Modifier.height(20.dp))
             SectionHeader("Session")
             ClickableRow(title = "Lock now", subtitle = "Lock the vault immediately", onClick = { manager.lock() })
             ClickableRow(
@@ -309,6 +324,21 @@ fun SettingsScreen(onBack: () -> Unit, onExport: () -> Unit, onImport: () -> Uni
                 masterPwSet = true
                 showMasterPw = false
                 message = "Master backup password saved"
+            },
+        )
+    }
+
+    if (showCrashConfig) {
+        CrashReportDialog(
+            initialToken = settings.telegramBotToken,
+            initialChatId = settings.telegramChatId,
+            onDismiss = { showCrashConfig = false },
+            onSave = { t, c ->
+                scope.launch {
+                    graph.settings.setTelegramBotToken(t)
+                    graph.settings.setTelegramChatId(c)
+                }
+                showCrashConfig = false
             },
         )
     }

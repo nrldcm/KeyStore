@@ -40,6 +40,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,12 +65,24 @@ fun VaultListScreen(
 ) {
     val graph = rememberGraph()
     val vault by graph.vaultManager.vault.collectAsState()
+    val unlocked by graph.vaultManager.unlocked.collectAsState()
     val entries = vault?.entries ?: emptyList()
 
     var query by remember { mutableStateOf("") }
     var categoryFilter by remember { mutableStateOf<EntryCategory?>(null) }
     var totpPopupFor by remember { mutableStateOf<VaultEntry?>(null) }
     var deleteTarget by remember { mutableStateOf<VaultEntry?>(null) }
+
+    // When the vault locks (auto-lock / manual), tear down any open modal. These
+    // are AlertDialogs, which live in their own window ABOVE the lock overlay —
+    // if we didn't dismiss them, a TOTP code (or delete dialog) would stay
+    // visible on top of the lock screen. Dropping them here closes that leak.
+    LaunchedEffect(unlocked) {
+        if (!unlocked) {
+            totpPopupFor = null
+            deleteTarget = null
+        }
+    }
 
     val filtered = remember(entries, query, categoryFilter) {
         entries

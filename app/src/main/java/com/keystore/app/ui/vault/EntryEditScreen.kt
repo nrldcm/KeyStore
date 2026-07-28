@@ -45,6 +45,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +115,12 @@ fun EntryEditScreen(entryId: String, onDone: () -> Unit) {
     var favorite by remember { mutableStateOf(existing?.favorite ?: false) }
     var showServicePicker by remember { mutableStateOf(false) }
     var showWebsiteSuggestions by remember { mutableStateOf(false) }
+
+    // If the vault locks while editing, close the (floating) service picker so it
+    // can't sit on top of the lock overlay. The form fields themselves stay put —
+    // they're in-window and covered by the overlay — so progress is preserved.
+    val unlocked by graph.vaultManager.unlocked.collectAsState()
+    LaunchedEffect(unlocked) { if (!unlocked) showServicePicker = false }
 
     val fields: SnapshotStateList<EditField> = remember {
         (existing?.fields?.map {

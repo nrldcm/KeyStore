@@ -210,8 +210,8 @@ fun SettingsScreen(onExport: () -> Unit, onImport: () -> Unit, onAbout: () -> Un
             Spacer(Modifier.height(20.dp))
             SectionHeader("2FA logos")
             SwitchRow(
-                title = "Download logos online",
-                subtitle = "Fetch service logos when not available offline",
+                title = "Fetch website logos",
+                subtitle = "Get a site's favicon when you enter its website; falls back to a letter icon. Turn off to stay fully offline.",
                 checked = settings.fetchLogosOnline,
                 onCheckedChange = { v -> scope.launch { graph.settings.setFetchLogosOnline(v) } },
             )

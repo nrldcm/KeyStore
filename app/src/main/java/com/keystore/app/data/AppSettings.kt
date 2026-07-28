@@ -46,8 +46,10 @@ class AppSettings(private val context: Context) {
         val wipeOnMaxFailures: Boolean = false,
         val maxFailures: Int = 10,
         val failedAttempts: Int = 0,
-        // 2FA logos: offline by default. When true, favicons are fetched online.
-        val fetchLogosOnline: Boolean = false,
+        // Logos: when a website is entered, fetch its favicon if we don't already
+        // have it, then fall back to the letter icon. On by default; can be turned
+        // off in Settings for fully-offline use.
+        val fetchLogosOnline: Boolean = true,
         // Auto-backup to encrypted, app-private chunks after every change.
         val autoBackupEnabled: Boolean = true,
         // Chosen backup folder (SAF tree URI) — can be Google Drive, Dropbox, local, etc.
@@ -74,7 +76,7 @@ class AppSettings(private val context: Context) {
             wipeOnMaxFailures = p[Keys.wipeOnMaxFailures] ?: false,
             maxFailures = p[Keys.maxFailures] ?: 10,
             failedAttempts = p[Keys.failedAttempts] ?: 0,
-            fetchLogosOnline = p[Keys.fetchLogosOnline] ?: false,
+            fetchLogosOnline = p[Keys.fetchLogosOnline] ?: true,
             autoBackupEnabled = p[Keys.autoBackupEnabled] ?: true,
             backupFolderUri = p[Keys.backupFolderUri],
             autoCloudBackup = p[Keys.autoCloudBackup] ?: false,

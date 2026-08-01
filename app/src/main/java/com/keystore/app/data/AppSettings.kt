@@ -84,7 +84,7 @@ class AppSettings(private val context: Context) {
             telegramBotToken = p[Keys.telegramBotToken] ?: "",
             telegramChatId = p[Keys.telegramChatId] ?: "",
             blockOnInsecureDevice = p[Keys.blockOnInsecureDevice] ?: true,
-            themeMode = p[Keys.themeMode] ?: "light",
+            themeMode = p[Keys.themeMode] ?: "system",
         )
     }
 

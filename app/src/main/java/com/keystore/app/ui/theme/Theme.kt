@@ -19,8 +19,15 @@ private val BrandRedDark = Color(0xFFC62F3B)
 // selection…) fall back to Material's baseline palette, which on a dark
 // background renders as off-brand, low-contrast text that's hard to read.
 private val DarkColors = darkColorScheme(
-    primary = BrandRed,
-    onPrimary = Color.White,
+    // The saturated brand red is too dark to read as text/icons on the app's
+    // near-black surfaces (~4:1, below AA). Per Material dark-theme guidance, use
+    // a LIGHTER red as `primary` with a DARK `onPrimary`. This single change makes
+    // every primary-tinted foreground readable at once — section headers, accent
+    // labels, text/outlined/dialog button labels and icons — while filled buttons
+    // become light-red with dark text (still on-brand). The bold brand red is
+    // kept for light mode and for elevation tint below.
+    primary = Color(0xFFFF6E78),
+    onPrimary = Color(0xFF3F0A0E),
     primaryContainer = Color(0xFF5A1F25),
     onPrimaryContainer = Color(0xFFFFD9DC),
     inversePrimary = BrandRedDark,

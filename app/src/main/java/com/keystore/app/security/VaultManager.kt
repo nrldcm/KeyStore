@@ -169,7 +169,21 @@ class VaultManager(
     fun biometricUnlockCipher(): Cipher? {
         val cfg = storage.readSecurityConfig() ?: return null
         if (!cfg.biometricEnabled || cfg.biometricWrapIv == null) return null
-        return keystoreKeys.decryptCipher(Crypto.unb64(cfg.biometricWrapIv))
+        return try {
+            keystoreKeys.decryptCipher(Crypto.unb64(cfg.biometricWrapIv))
+        } catch (e: Exception) {
+            // The hardware key became unusable — typically because the user
+            // changed their fingerprints or lock screen (which permanently
+            // invalidates the key: KeyPermanentlyInvalidatedException), or the
+            // Keystore rejected it (InvalidKeyException / KeyStoreException).
+            // Initialising the Cipher throws here, BEFORE any biometric prompt,
+            // so if we let it propagate the app crashes the moment the lock
+            // screen auto-offers biometrics. Instead, self-heal: drop the dead
+            // key and biometric config and fall back to PIN / password. The user
+            // can re-enable biometric unlock from Settings, which mints a fresh key.
+            runCatching { disableBiometric() }
+            null
+        }
     }
 
     /** Complete a biometric unlock once the prompt has authorised [cipher]. */

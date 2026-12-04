@@ -107,7 +107,9 @@ fun LockScreen() {
 
     fun promptBiometric() {
         if (activity == null) return
-        val cipher = manager.biometricUnlockCipher() ?: return
+        // Building the cipher touches the hardware key; never let a Keystore
+        // failure crash the lock screen — just fall back to PIN / password.
+        val cipher = runCatching { manager.biometricUnlockCipher() }.getOrNull() ?: return
         BiometricAuth.authenticate(
             activity = activity,
             cipher = cipher,

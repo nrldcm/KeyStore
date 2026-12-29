@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base window theme (light). Compose drives the real colors; this only
+         sets the splash/window background so nothing leaks before auth.
+         values-night/themes.xml provides the dark variant. -->
+    <style name="Theme.KeyStore" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ks_background</item>
+        <item name="android:statusBarColor">@color/ks_background</item>
+        <item name="android:navigationBarColor">@color/ks_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

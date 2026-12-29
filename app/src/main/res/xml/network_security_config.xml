@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hardening for the little network traffic the app makes (optional favicon and
+  crash-report requests). Cleartext is forbidden, and only system CAs are
+  trusted: a user-installed proxy certificate (Charles, Burp, mitmproxy) cannot
+  intercept the app's HTTPS. Vault data is never sent over the network anyway.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
